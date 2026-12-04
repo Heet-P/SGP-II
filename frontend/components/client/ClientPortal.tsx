@@ -12,6 +12,7 @@ import { PitchDeck } from "@/components/client/PitchDeck";
 import PitchStudio, { type PitchTarget } from "@/components/client/PitchStudio";
 import SocietyPanel from "@/components/client/SocietyPanel";
 import WorkspaceSettings from "@/components/client/WorkspaceSettings";
+import Logo from "@/components/Logo";
 import { Button, cx, Icon } from "@/components/ui";
 import { getFarmSites, getGroups, getInsights, getMeta, runScenario } from "@/lib/api";
 import { num } from "@/lib/format";
@@ -93,10 +94,7 @@ export default function ClientPortal() {
     <div className="min-h-screen bg-canvas">
       <header className="sticky top-0 z-30 border-b border-line bg-canvas/85 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-[1240px] items-center gap-6 px-5">
-          <Link href="/" className="flex items-center gap-2 text-[14px] font-semibold tracking-tight">
-            <span className="grid h-6 w-6 place-items-center rounded-md bg-sun text-[12px]">☀</span>
-            SolarLeads
-          </Link>
+          <Link href="/" className="text-[14px]"><Logo /></Link>
           <nav className="flex items-center gap-1 max-md:hidden">
             {TABS.map((t) => (
               <button key={t.id} onClick={() => setTab(t.id)}

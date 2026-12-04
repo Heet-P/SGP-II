@@ -11,6 +11,7 @@ import LivePage from "@/components/app/LivePage";
 import OverviewPage from "@/components/app/OverviewPage";
 import ScenarioSheet from "@/components/app/ScenarioSheet";
 import SocietySheet from "@/components/app/SocietySheet";
+import Logo from "@/components/Logo";
 import DatasetReview from "@/components/DatasetReview";
 import { API_URL, getFarmSites, runScenario } from "@/lib/api";
 import { num } from "@/lib/format";
@@ -114,10 +115,7 @@ export default function Dashboard() {
     return (
       <div className="min-h-screen bg-canvas">
         <header className="flex h-14 items-center justify-between px-5 lg:px-8">
-          <Link href="/" className="flex items-center gap-2 text-[14px] font-semibold tracking-tight">
-            <span className="grid h-6 w-6 place-items-center rounded-md bg-sun text-[12px]">☀</span>
-            SolarLeads
-          </Link>
+          <Link href="/" className="text-[14px]"><Logo /></Link>
         </header>
         <main className="mx-auto max-w-[1320px] px-5 pb-10 lg:px-8">
           <DatasetReview started={false} onStart={start} />

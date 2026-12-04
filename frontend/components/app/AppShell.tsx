@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import Logo from "@/components/Logo";
 import { cx, Icon, Kbd } from "@/components/ui";
 
 export type Page = "overview" | "leads" | "live" | "dataset";
@@ -29,10 +30,7 @@ export default function AppShell({ page, onNavigate, title, subtitle, actions, l
   return (
     <div className="min-h-screen bg-canvas">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[212px] flex-col border-r border-line px-3 py-4 lg:flex">
-        <Link href="/" className="mb-6 flex items-center gap-2 px-2 text-[14px] font-semibold tracking-tight">
-          <span className="grid h-6 w-6 place-items-center rounded-md bg-sun text-[12px]">☀</span>
-          SolarLeads
-        </Link>
+        <Link href="/" className="mb-6 px-2 text-[14px]"><Logo /></Link>
         <nav className="space-y-0.5">
           {NAV.map((n) => <NavItem key={n.id} item={n} active={page === n.id} live={n.id === "live" && liveConnected} onClick={() => onNavigate(n.id)} />)}
         </nav>

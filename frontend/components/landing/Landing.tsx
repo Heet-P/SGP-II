@@ -7,6 +7,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRef } from "react";
 
+import Logo from "@/components/Logo";
 import { SOCIETY_LABELS } from "@/components/landing/labels";
 
 // three.js needs the browser, so the canvas only renders client-side.
@@ -119,10 +120,7 @@ export default function Landing() {
       </div>
 
       <header className="fixed inset-x-0 top-0 z-20 flex items-center justify-between px-6 py-4 lg:px-10">
-        <span className="flex items-center gap-2 rounded-full bg-[#14161c] py-1.5 pr-4 pl-1.5 text-[14px] font-semibold tracking-tight text-white">
-          <span className="grid h-7 w-7 place-items-center rounded-full bg-[#f5b301] text-sm text-[#14161c]">☀</span>
-          SolarLeads
-        </span>
+        <span className="rounded-full bg-[#14161c] py-1.5 pr-4 pl-1.5 text-[14px] text-white"><Logo size={28} /></span>
         <nav className="flex items-center gap-2">
           <Link href="/client"
             className="rounded-full bg-[#14161c] px-4 py-2 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(0,0,0,0.2)] hover:bg-[#2a2d36]">
