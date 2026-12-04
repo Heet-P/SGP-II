@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import RiskReward from "@/components/RiskReward";
 import { Button, Card, cx, Icon, Meter, Segmented, Tag } from "@/components/ui";
 import { inrShort, num, pct } from "@/lib/format";
-import { QUADRANTS, quadrantColor } from "@/lib/quadrants";
+import { QUADRANTS, quadrantColor, quadrantLabel } from "@/lib/quadrants";
 import type { Quadrant, ScenarioResult, Society } from "@/lib/types";
 
 type SortKey = "rank" | "prob" | "monthly_savings" | "distance_km";
@@ -55,7 +55,7 @@ export default function LeadsPage({ result, onSelect }: Props) {
     { value: "all", label: <>All <Count n={counts.all} /></> },
     ...Object.entries(QUADRANTS).map(([name, q]) => ({
       value: name as Quadrant,
-      label: <span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full" style={{ background: q.color }} />{name} <Count n={counts[name] ?? 0} /></span>,
+      label: <span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full" style={{ background: q.color }} />{q.label} <Count n={counts[name] ?? 0} /></span>,
     })),
   ];
 
@@ -74,7 +74,7 @@ export default function LeadsPage({ result, onSelect }: Props) {
         <button onClick={() => { setAllocatedOnly((v) => !v); setLimit(PAGE); }}
           className={cx("h-7 rounded-lg px-2.5 text-[12px] font-medium transition-colors duration-150",
             allocatedOnly ? "bg-ink text-white" : "bg-surface text-muted shadow-card hover:text-ink")}>
-          In allocation only
+          Only the plan
         </button>
         <div className="ml-auto">
           <Segmented size="sm" value={view} onChange={setView}
@@ -92,9 +92,9 @@ export default function LeadsPage({ result, onSelect }: Props) {
                 <tr className="border-b border-line text-left text-[12px] text-muted">
                   <Th onClick={() => toggleSort("rank")} active={sort.key === "rank"} desc={sort.desc} className="w-14 pl-5">#</Th>
                   <th className="py-2.5 font-medium">Society</th>
-                  <th className="py-2.5 font-medium">Segment</th>
-                  <Th onClick={() => toggleSort("prob")} active={sort.key === "prob"} desc={sort.desc}>Chance</Th>
-                  <Th onClick={() => toggleSort("monthly_savings")} active={sort.key === "monthly_savings"} desc={sort.desc} align="right">Saves / mo</Th>
+                  <th className="py-2.5 font-medium">Group</th>
+                  <Th onClick={() => toggleSort("prob")} active={sort.key === "prob"} desc={sort.desc}>Chance to sign</Th>
+                  <Th onClick={() => toggleSort("monthly_savings")} active={sort.key === "monthly_savings"} desc={sort.desc} align="right">Saves a month</Th>
                   <Th onClick={() => toggleSort("distance_km")} active={sort.key === "distance_km"} desc={sort.desc} align="right">Distance</Th>
                   <th className="py-2.5 pr-5 text-right font-medium">Status</th>
                 </tr>
@@ -108,7 +108,7 @@ export default function LeadsPage({ result, onSelect }: Props) {
                       <div className="font-medium">{s.name}</div>
                       <div className="text-[12px] text-muted">{s.city} · {num(s.num_flats)} flats</div>
                     </td>
-                    <td className="py-2.5"><Tag color={quadrantColor(s.quadrant)}>{s.quadrant}</Tag></td>
+                    <td className="py-2.5"><Tag color={quadrantColor(s.quadrant)}>{quadrantLabel(s.quadrant)}</Tag></td>
                     <td className="py-2.5">
                       <div className="flex items-center gap-2.5">
                         <span className="w-9 tabular-nums">{pct(s.prob)}</span>
@@ -119,8 +119,8 @@ export default function LeadsPage({ result, onSelect }: Props) {
                     <td className="py-2.5 text-right text-muted tabular-nums">{Math.round(s.distance_km)} km</td>
                     <td className="py-2.5 pr-5 text-right">
                       {s.selected
-                        ? <span className="rounded-md bg-sun-soft px-1.5 py-0.5 text-[11px] font-medium text-sun-ink">Allocated</span>
-                        : <span className="text-[12px] text-faint">Over capacity</span>}
+                        ? <span className="rounded-md bg-sun-soft px-1.5 py-0.5 text-[11px] font-medium text-sun-ink">In the plan</span>
+                        : <span className="text-[12px] text-faint">Not in the plan</span>}
                     </td>
                   </tr>
                 ))}

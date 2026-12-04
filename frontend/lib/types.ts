@@ -46,6 +46,10 @@ export interface Society {
   selected: boolean;
   priority_score: number;
   rank: number;
+  /** "yours" for societies the client added, "dataset" for the dataset's open leads. */
+  source: "dataset" | "yours";
+  /** The client's sales stage for their own societies; empty for dataset leads. */
+  stage: Stage | "";
 }
 
 export interface Lead {
@@ -152,6 +156,7 @@ export interface GroupMember {
   prob: number;
   monthly_savings: number;
   distance_km: number;
+  source: "dataset" | "yours";
 }
 
 export interface PitchGroup {
@@ -189,4 +194,74 @@ export interface GroupsResult {
   farm: FarmSite;
   capacity_kwh: number;
   groups: PitchGroup[];
+}
+
+// Client workspace: GET /api/meta, GET /api/insights, POST /api/preview, /api/my-societies and /api/pitch.
+
+export type Stage = "New" | "Pitched" | "Signed" | "Lost";
+
+export interface Meta {
+  cities: string[];
+  providers: string[];
+  stages: Stage[];
+  pitch: { ai: boolean; model: string | null };
+}
+
+export interface Rate {
+  name: string;
+  pitched: number;
+  converted: number;
+  rate: number;
+}
+
+export interface Insights {
+  pitched: number;
+  converted: number;
+  rate: number;
+  open: number;
+  by_district: Rate[];
+  by_provider: Rate[];
+}
+
+export interface NewSociety {
+  id: string;
+  name: string;
+  city: string;
+  current_provider: string;
+  num_flats: number;
+  avg_monthly_consumption_kwh: number;
+  current_tariff_rs_per_unit: number;
+  building_age_years: number;
+  contact_name: string;
+}
+
+export interface Preview {
+  prob: number;
+  distance_km: number;
+  offer: number;
+  monthly_savings: number;
+  savings_per_flat: number;
+  eligible: boolean;
+  reason: string;
+  reasons: Reason[];
+  contributions: { feature: string; value: number }[];
+  latency_ms: number;
+}
+
+export type Language = "English" | "Hindi" | "Marathi";
+export type Tone = "Balanced" | "Numbers first" | "Community first";
+
+export interface Pitch {
+  headline: string;
+  proposal: string[];
+  whatsapp: string;
+  objections: { question: string; answer: string }[];
+  source: "ai" | "template";
+  model: string | null;
+  language: Language;
+  tone: Tone;
+  /** The numbers the pitch was allowed to use, all from the scoring pipeline. */
+  facts: string[];
+  note: string | null;
+  seconds: number;
 }

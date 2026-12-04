@@ -22,7 +22,7 @@ interface Props {
 const PAGES: { id: Page; label: string; icon: keyof typeof Icon }[] = [
   { id: "overview", label: "Overview", icon: "overview" },
   { id: "leads", label: "Leads", icon: "leads" },
-  { id: "live", label: "Live model", icon: "live" },
+  { id: "live", label: "Live scoring", icon: "live" },
   { id: "dataset", label: "Dataset", icon: "dataset" },
 ];
 
@@ -55,7 +55,7 @@ export default function CommandMenu({ open, onOpenChange, societies, sites, onNa
       contentClassName="fixed top-[18vh] left-1/2 z-50 w-[560px] max-w-[calc(100vw-24px)] -translate-x-1/2 overflow-hidden rounded-2xl bg-surface shadow-pop">
       <div className="flex items-center gap-2.5 border-b border-line px-4">
         <Icon.search className="text-muted" />
-        <Command.Input placeholder="Search pages, sites or societies…"
+        <Command.Input placeholder="Search pages, farm locations or societies…"
           className="h-12 flex-1 bg-transparent text-[14px] outline-none placeholder:text-faint" />
         <Kbd>Esc</Kbd>
       </div>
@@ -71,7 +71,7 @@ export default function CommandMenu({ open, onOpenChange, societies, sites, onNa
             );
           })}
         </Command.Group>
-        <Command.Group heading="Farm site">
+        <Command.Group heading="Farm location">
           {sites.map((s) => (
             <Item key={s.id} value={`site ${s.name}`} onSelect={() => run(() => onSite(s.id))}>
               <span className="grid h-4 w-4 place-items-center text-[11px]">☀</span> {s.name}

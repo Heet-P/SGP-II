@@ -8,11 +8,11 @@ export default function ActivityFeed({ events, onSelect }: { events: StreamEvent
   return (
     <div className="flex h-full flex-col rounded-2xl bg-surface shadow-card">
       <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
-        <h3 className="font-semibold">Classification log</h3>
+        <h3 className="font-semibold">Recent scores</h3>
         {onSelect && <span className="text-xs text-muted">click a row to find it on the map</span>}
       </div>
       <ul className="flex-1 overflow-y-auto px-2 py-1.5">
-        {events.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted">Waiting for the first row…</li>}
+        {events.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted">Waiting for the first society…</li>}
         {events.map((e) => {
           const converts = e.predicted === "Converted";
           return (
@@ -43,8 +43,8 @@ function Verdict({ e }: { e: StreamEvent }) {
     return <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-700">new lead</span>;
   }
   return e.correct ? (
-    <span className="rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700">✓ {e.actual}</span>
+    <span className="rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700">✓ right guess</span>
   ) : (
-    <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700">✗ was {e.actual}</span>
+    <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700">✗ wrong guess</span>
   );
 }

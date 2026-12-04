@@ -43,18 +43,18 @@ const BEATS: Beat[] = [
     side: "left",
     stats: [
       { value: "5 MW", label: "solar farm" },
-      { value: "684 MWh", label: "every month" },
+      { value: "6.8 lakh", label: "units made a month" },
       { value: "3,752", label: "societies to rank" },
     ],
   },
   {
     kicker: "01 · Capture",
-    title: "Every photon becomes current.",
-    body: "Silicon cells turn sunlight into direct current, and inverters convert it to grid-ready AC.",
+    title: "Panels turn sunlight into electricity.",
+    body: "Solar panels turn sunlight into electricity that is ready to send down the power lines.",
     side: "left",
     stats: [
-      { value: "19%", label: "capacity factor" },
-      { value: "₹3.50", label: "per unit to generate" },
+      { value: "19%", label: "of full power, on average" },
+      { value: "₹3.50", label: "to make one unit" },
     ],
   },
   {
@@ -68,23 +68,23 @@ const BEATS: Beat[] = [
   {
     kicker: "03 · Transmit",
     title: "Six lines, six directions.",
-    body: "Transmission lines carry power to societies all around the farm. Every kilometre adds cost, so who you supply first matters.",
+    body: "Power lines carry the electricity to societies all around the farm. Every kilometre adds cost, so who you supply first matters.",
     side: "left",
     stats: [
       { value: "6", label: "societies on this grid" },
-      { value: "₹0.03", label: "per unit, per km" },
+      { value: "₹0.03", label: "extra per unit, per km" },
     ],
   },
   {
     kicker: "04 · Deliver",
     title: "Lighting up the societies most likely to switch.",
-    body: "SolarLeads ranks housing societies by how likely they are to sign and how much they would save, and shows the model scoring them live.",
+    body: "SolarLeads ranks housing societies by how likely they are to sign up and how much they would save, so you know who to call first.",
     // Left, so the lit societies on the right of the final shot stay visible.
     side: "left",
     cta: true,
     stats: [
-      { value: "15,000", label: "rows in the dataset" },
-      { value: "Live", label: "model scoring" },
+      { value: "15,000", label: "societies in our data" },
+      { value: "Live", label: "scoring you can watch" },
     ],
   },
 ];
@@ -175,7 +175,7 @@ function Caption({ beat, first, readoutRef }: {
       <p className="mt-4 max-w-[440px] text-[16px] leading-relaxed text-white/90">{beat.body}</p>
       {beat.live && (
         <dl className="mt-6 flex flex-wrap gap-x-7 gap-y-3">
-          {([["clock", "06:00", "time of day"], ["power", "0.00 MW", "output now"], ["energy", "0.0 MWh", "generated today"]] as const)
+          {([["clock", "06:00", "time of day"], ["power", "0.00 MW", "power right now"], ["energy", "0.0 MWh", "made so far today"]] as const)
             .map(([key, initial, label], i) => (
               <div key={key} className={i > 0 ? "border-l border-white/35 pl-7" : ""}>
                 <dt className="sr-only">{label}</dt>

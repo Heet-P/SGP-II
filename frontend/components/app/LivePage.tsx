@@ -28,7 +28,7 @@ export default function LivePage({ live }: { live: Live }) {
   }, [live.connected]);
 
   useEffect(() => {
-    if (done) toast("Stream finished", { description: "Every row from this source has been classified." });
+    if (done) toast("All done", { description: "Every society in this set has been scored." });
   }, [done]);
 
   return (
@@ -38,7 +38,7 @@ export default function LivePage({ live }: { live: Live }) {
       <div className="grid gap-5 xl:grid-cols-[1fr_320px]">
         {latest ? <NowClassifying e={latest} /> : (
           <Card className="grid min-h-72 place-items-center text-[13px] text-muted">
-            {live.connected ? "Waiting for the first row…" : "Connecting to the live stream…"}
+            {live.connected ? "Waiting for the first society…" : "Connecting…"}
           </Card>
         )}
         <Metrics m={metrics} card={card} />
@@ -47,8 +47,8 @@ export default function LivePage({ live }: { live: Live }) {
       <div className="space-y-3">
         <Segmented size="sm" value={panel} onChange={setPanel} options={[
           { value: "accuracy", label: "Accuracy" },
-          { value: "confusion", label: "Confusion matrix" },
-          { value: "log", label: "Log" },
+          { value: "confusion", label: "Right and wrong" },
+          { value: "log", label: "Recent" },
           { value: "leads", label: "Best new leads" },
         ]} />
         <div key={panel} className="animate-fade-up">
@@ -65,9 +65,9 @@ export default function LivePage({ live }: { live: Live }) {
 }
 
 const SOURCES: { value: Source; label: string }[] = [
-  { value: "mixed", label: "Mixed" },
-  { value: "test", label: "Held-out" },
-  { value: "pending", label: "Pending" },
+  { value: "mixed", label: "Both" },
+  { value: "test", label: "Test societies" },
+  { value: "pending", label: "New leads" },
 ];
 
 function Toolbar({ live, card }: { live: Live; card: ModelCard | null }) {
@@ -80,7 +80,7 @@ function Toolbar({ live, card }: { live: Live; card: ModelCard | null }) {
         <span className="text-[13px] font-medium">{status}</span>
         {card && (
           <span className="hidden text-[13px] text-muted md:inline">
-            · Logistic regression trained on {num(card.train_rows)} rows
+            · Learned from {num(card.train_rows)} past pitches
           </span>
         )}
       </div>
@@ -103,7 +103,7 @@ function TrySheet({ card }: { card: ModelCard | null }) {
   return (
     <Drawer.Root direction="right">
       <Drawer.Trigger asChild>
-        <Button size="sm" variant="primary"><Icon.sparkle /> Classify your own</Button>
+        <Button size="sm" variant="primary"><Icon.sparkle /> Try your own</Button>
       </Drawer.Trigger>
       <Drawer.Portal>
         <Drawer.Overlay className="fixed inset-0 z-40 bg-black/15" />
@@ -113,9 +113,9 @@ function TrySheet({ card }: { card: ModelCard | null }) {
           <div className="flex h-full w-full flex-col overflow-hidden rounded-2xl bg-surface shadow-pop">
             <div className="flex items-start justify-between px-6 pt-6">
               <div>
-                <Drawer.Title className="text-[15px] font-semibold tracking-tight">Classify your own society</Drawer.Title>
+                <Drawer.Title className="text-[15px] font-semibold tracking-tight">Try your own society</Drawer.Title>
                 <Drawer.Description className="mt-0.5 text-[13px] text-muted">
-                  Change any input and the model re-scores it instantly.
+                  Change anything and the score updates straight away.
                 </Drawer.Description>
               </div>
               <Drawer.Close asChild>
@@ -138,8 +138,8 @@ function NowClassifying({ e }: { e: StreamEvent }) {
   return (
     <Card className="p-6">
       <div className="flex items-center justify-between text-[12px] text-muted">
-        <span className="tabular-nums">Row {num(e.seq)}</span>
-        <span>{e.source === "test" ? "Held-out row · real outcome known" : "Pending row · new lead"}</span>
+        <span className="tabular-nums">Society {num(e.seq)}</span>
+        <span>{e.source === "test" ? "Test society · we know what really happened" : "New lead · not pitched yet"}</span>
       </div>
       <h2 className="mt-3 truncate text-[22px] font-semibold tracking-tight">{s.name}</h2>
       <p className="mt-0.5 text-[13px] text-muted">{s.city} · {s.provider} · {num(s.num_flats)} flats</p>
@@ -150,16 +150,17 @@ function NowClassifying({ e }: { e: StreamEvent }) {
             <span className={cx("text-[44px] leading-none font-semibold tracking-tight tabular-nums", converts ? "text-good" : "text-bad")}>
               {pct(e.prob)}
             </span>
-            <span className="text-[13px] text-muted">predicts {converts ? "Converted" : "Rejected"}</span>
+            <span className="text-[13px] text-muted">chance to sign · {converts ? "likely" : "unlikely"}</span>
           </div>
           <div className="relative mt-4">
             <Meter value={e.prob} color={converts ? "var(--color-good)" : "var(--color-bad)"} />
-            <span className="absolute -top-1 left-1/2 h-3 w-px bg-ink/40" title="50% threshold" />
+            <span className="absolute -top-1 left-1/2 h-3 w-px bg-ink/40" title="The 50% line: above it, the model says this society is likely to sign" />
           </div>
           <div className="mt-5 text-[13px]">
             {e.actual ? (
               <span className={e.correct ? "text-good" : "text-bad"}>
-                {e.correct ? "✓ Correct" : "✗ Wrong"} <span className="text-muted">· recorded outcome was {e.actual}</span>
+                {e.correct ? "✓ Right" : "✗ Wrong"}{" "}
+                <span className="text-muted">· this society really {e.actual === "Converted" ? "signed up" : "said no"}</span>
               </span>
             ) : (
               <span className="text-muted">No outcome yet. This society hasn&apos;t been pitched.</span>
@@ -167,14 +168,14 @@ function NowClassifying({ e }: { e: StreamEvent }) {
           </div>
           <p className="mt-1 text-[12px] text-faint tabular-nums">Scored in {e.latency_ms.toFixed(1)} ms</p>
         </div>
-        <Contributions items={e.contributions} limit={4} title="What drove it" />
+        <Contributions items={e.contributions} limit={4} title="What affected the score" />
       </div>
 
       <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-3 border-t border-line pt-5 text-[13px] sm:grid-cols-4">
-        <Input label="Consumption" value={`${num(s.consumption_kwh)} kWh`} />
-        <Input label="Tariff" value={`₹${s.tariff.toFixed(2)}`} />
-        <Input label="Distance" value={`${s.distance_km} km`} />
-        <Input label="Est. savings" value={`${inr(s.savings)}/mo`} />
+        <Input label="Electricity used a month" value={`${num(s.consumption_kwh)} units`} />
+        <Input label="Price paid today" value={`₹${s.tariff.toFixed(2)} a unit`} />
+        <Input label="Distance to farm" value={`${s.distance_km} km`} />
+        <Input label="Would save" value={`${inr(s.savings)} a month`} />
       </dl>
     </Card>
   );
@@ -192,22 +193,22 @@ function Input({ label, value }: { label: string; value: string }) {
 function Metrics({ m, card }: { m: StreamMetrics | null; card: ModelCard | null }) {
   const rows = [
     {
-      label: "Live accuracy",
+      label: "Right so far",
       value: m?.accuracy ?? null,
       format: pct,
-      hint: m ? `${num(m.labelled)} held-out rows${card ? ` · baseline ${pct(card.test_metrics.baseline_accuracy)}` : ""}` : "",
+      hint: m ? `of ${num(m.labelled)} test societies${card ? ` · always guessing "no" gets ${pct(card.test_metrics.baseline_accuracy)}` : ""}` : "",
     },
     {
-      label: "Live AUC",
+      label: "Ranking quality (AUC)",
       value: m?.auc ?? null,
-      format: (v: number) => v.toFixed(3),
-      hint: card ? `full test set ${card.test_metrics.auc.toFixed(3)}` : "",
+      format: (v: number) => v.toFixed(2),
+      hint: "0.5 is a coin toss, 1.0 is perfect",
     },
     {
-      label: "Rows classified",
+      label: "Societies scored",
       value: m?.classified ?? null,
       format: (v: number) => num(Math.round(v)),
-      hint: m?.rows_per_min ? `${num(m.rows_per_min)} per minute · ${num(m.predicted_converts)} new leads flagged` : "",
+      hint: m?.rows_per_min ? `${num(m.rows_per_min)} a minute · ${num(m.predicted_converts)} new leads likely to sign` : "",
     },
   ];
   return (
@@ -218,7 +219,7 @@ function Metrics({ m, card }: { m: StreamMetrics | null; card: ModelCard | null 
           <div className="mt-1.5 text-[26px] leading-none font-semibold tracking-tight">
             {r.value == null ? <span className="text-faint">—</span> : <AnimatedNumber value={r.value} format={r.format} duration={400} />}
           </div>
-          {r.hint && <div className="mt-2 truncate text-[12px] text-muted">{r.hint}</div>}
+          {r.hint && <div className="mt-2 text-[12px] leading-snug text-muted">{r.hint}</div>}
         </div>
       ))}
     </Card>
@@ -238,21 +239,21 @@ function Confusion({ m, latest }: { m: StreamMetrics | null; latest: StreamEvent
   );
   return (
     <Card>
-      <CardHeader title="Confusion matrix" hint="Held-out rows only · rows are the recorded outcome, columns the prediction" />
+      <CardHeader title="When the model was right, and when it was wrong" hint="Test societies only · green boxes are right guesses, red boxes are wrong ones" />
       <div className="grid grid-cols-[96px_1fr_1fr] gap-2 px-5 pb-5 text-[12px]">
         <span />
-        <span className="text-center text-muted">Predicted convert</span>
-        <span className="text-center text-muted">Predicted reject</span>
-        <span className="self-center text-muted">Converted</span>
+        <span className="text-center text-muted">Model said: will sign</span>
+        <span className="text-center text-muted">Model said: won&apos;t sign</span>
+        <span className="self-center text-muted">Really signed up</span>
         {cell("tp", true)}
         {cell("fn", false)}
-        <span className="self-center text-muted">Rejected</span>
+        <span className="self-center text-muted">Really said no</span>
         {cell("fp", false)}
         {cell("tn", true)}
       </div>
       <div className="grid grid-cols-2 border-t border-line text-[13px]">
-        <div className="px-5 py-3"><span className="text-muted">Precision </span><span className="font-medium tabular-nums">{m?.precision == null ? "—" : pct(m.precision)}</span></div>
-        <div className="border-l border-line px-5 py-3"><span className="text-muted">Recall </span><span className="font-medium tabular-nums">{m?.recall == null ? "—" : pct(m.recall)}</span></div>
+        <div className="px-5 py-3"><span className="text-muted">When it says &ldquo;will sign&rdquo;, it is right </span><span className="font-medium tabular-nums">{m?.precision == null ? "—" : pct(m.precision)}</span><span className="text-faint"> of the time (precision)</span></div>
+        <div className="border-l border-line px-5 py-3"><span className="text-muted">Of the societies that signed, it spotted </span><span className="font-medium tabular-nums">{m?.recall == null ? "—" : pct(m.recall)}</span><span className="text-faint"> (recall)</span></div>
       </div>
     </Card>
   );
@@ -261,15 +262,15 @@ function Confusion({ m, latest }: { m: StreamMetrics | null; latest: StreamEvent
 function BestLeads({ leads, scored }: { leads: HotLead[]; scored: number }) {
   return (
     <Card>
-      <CardHeader title="Best new leads so far" hint={`Highest predicted chance among ${num(scored)} pending societies scored`} />
+      <CardHeader title="Best new leads so far" hint={`Most likely to sign, out of ${num(scored)} new societies scored so far`} />
       <ol className="px-2 pb-2">
-        {leads.length === 0 && <li className="py-10 text-center text-[13px] text-muted">No pending rows scored yet.</li>}
+        {leads.length === 0 && <li className="py-10 text-center text-[13px] text-muted">No new societies scored yet.</li>}
         {leads.map((l, i) => (
           <li key={l.id} className="grid grid-cols-[20px_1fr_120px] items-center gap-3 rounded-xl px-3 py-2.5">
             <span className="text-[12px] text-faint tabular-nums">{i + 1}</span>
             <span className="min-w-0">
               <span className="block truncate text-[13px] font-medium">{l.name}</span>
-              <span className="block truncate text-[12px] text-muted">{l.city} · {num(l.num_flats)} flats · {inr(l.savings)}/mo</span>
+              <span className="block truncate text-[12px] text-muted">{l.city} · {num(l.num_flats)} flats · saves {inr(l.savings)} a month</span>
             </span>
             <span className="flex items-center gap-2.5">
               <Meter value={l.prob} color="var(--color-good)" className="flex-1" />

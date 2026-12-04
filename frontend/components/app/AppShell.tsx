@@ -9,7 +9,7 @@ export type Page = "overview" | "leads" | "live" | "dataset";
 const NAV: { id: Page; label: string; icon: keyof typeof Icon }[] = [
   { id: "overview", label: "Overview", icon: "overview" },
   { id: "leads", label: "Leads", icon: "leads" },
-  { id: "live", label: "Live model", icon: "live" },
+  { id: "live", label: "Live scoring", icon: "live" },
   { id: "dataset", label: "Dataset", icon: "dataset" },
 ];
 

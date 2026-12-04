@@ -36,9 +36,9 @@ export default function ScenarioSheet({ params, sites, onChange, onReset }: Prop
           <div className="flex h-full w-full flex-col rounded-2xl bg-surface shadow-pop">
             <div className="flex items-start justify-between px-5 pt-5">
               <div>
-                <Drawer.Title className="text-[15px] font-semibold tracking-tight">Scenario</Drawer.Title>
+                <Drawer.Title className="text-[15px] font-semibold tracking-tight">Farm settings</Drawer.Title>
                 <Drawer.Description className="mt-0.5 text-[13px] text-muted">
-                  Every change re-ranks all societies instantly.
+                  Change anything and every society is ranked again straight away.
                 </Drawer.Description>
               </div>
               <Drawer.Close asChild>
@@ -50,7 +50,7 @@ export default function ScenarioSheet({ params, sites, onChange, onReset }: Prop
             <div data-vaul-no-drag className="flex-1 space-y-7 overflow-y-auto px-5 py-6">
               <Group title="Farm">
                 <label className="block">
-                  <span className="mb-1.5 block text-[13px] text-muted">Site</span>
+                  <span className="mb-1.5 block text-[13px] text-muted">Location</span>
                   <div className="grid grid-cols-2 gap-1.5">
                     {sites.map((s) => (
                       <button key={s.id} onClick={() => onChange({ site_id: s.id })}
@@ -63,25 +63,25 @@ export default function ScenarioSheet({ params, sites, onChange, onReset }: Prop
                     ))}
                   </div>
                 </label>
-                <Slider label="Capacity" unit="MW" value={params.capacity_mw} min={1} max={25} step={0.5}
+                <Slider label="Farm size" unit="MW" value={params.capacity_mw} min={1} max={25} step={0.5}
                   format={(v) => v.toFixed(1)} onChange={(v) => onChange({ capacity_mw: v })} />
               </Group>
 
-              <Group title="Pricing">
-                <Slider label="Generation cost" unit="₹/unit" value={params.gen_cost} min={2} max={6} step={0.1}
-                  format={(v) => v.toFixed(2)} onChange={(v) => onChange({ gen_cost: v })} />
-                <Switch label="Charge for transmission distance" checked={params.use_distance}
+              <Group title="Price">
+                <Slider label="Cost to make one unit" unit="" value={params.gen_cost} min={2} max={6} step={0.1}
+                  format={(v) => `₹${v.toFixed(2)}`} onChange={(v) => onChange({ gen_cost: v })} />
+                <Switch label="Add a cost for distance" checked={params.use_distance}
                   onChange={(v) => onChange({ use_distance: v })} />
-                <Slider label="Transfer cost" unit="₹/unit/km" value={params.transfer_cost} min={0} max={0.1} step={0.005}
-                  format={(v) => v.toFixed(3)} disabled={!params.use_distance} onChange={(v) => onChange({ transfer_cost: v })} />
-                <Slider label="Markup" unit="%" value={params.markup_pct} min={0} max={60} step={5}
+                <Slider label="Extra cost per unit, per km" unit="" value={params.transfer_cost} min={0} max={0.1} step={0.005}
+                  format={(v) => `₹${v.toFixed(3)}`} disabled={!params.use_distance} onChange={(v) => onChange({ transfer_cost: v })} />
+                <Slider label="Your profit margin" unit="%" value={params.markup_pct} min={0} max={60} step={5}
                   format={(v) => v.toFixed(0)} onChange={(v) => onChange({ markup_pct: v })} />
               </Group>
 
-              <Group title="Eligibility">
-                <Slider label="Max distance" unit="km" value={params.max_distance_km} min={10} max={600} step={10}
+              <Group title="Who qualifies">
+                <Slider label="Furthest distance from the farm" unit="km" value={params.max_distance_km} min={10} max={600} step={10}
                   format={(v) => v.toFixed(0)} onChange={(v) => onChange({ max_distance_km: v })} />
-                <Slider label="Max building age" unit="yrs" value={params.max_age_years} min={5} max={45} step={1}
+                <Slider label="Oldest building" unit="years" value={params.max_age_years} min={5} max={45} step={1}
                   format={(v) => v.toFixed(0)} onChange={(v) => onChange({ max_age_years: v })} />
               </Group>
             </div>

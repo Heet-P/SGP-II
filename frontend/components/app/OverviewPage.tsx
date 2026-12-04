@@ -39,19 +39,19 @@ export default function OverviewPage({ result, focusId, onSelect, onViewLeads }:
     <div className="space-y-5">
       <StatGroup>
         <Stat label="Societies to pitch" value={kpis.selected_count} format={(v) => num(Math.round(v))}
-          hint={`of ${num(kpis.eligible_count)} eligible`} />
-        <Stat label="Savings for societies" value={kpis.monthly_savings_rs} format={inrShort}
+          hint={`of ${num(kpis.eligible_count)} that qualify`} />
+        <Stat label="Societies would save" value={kpis.monthly_savings_rs} format={inrShort}
           hint={`per month · ${inrShort(kpis.monthly_savings_rs * 12)} a year`} />
-        <Stat label="Farm capacity used" value={used} format={pct}>
+        <Stat label="Farm output used" value={used} format={pct}>
           <Meter value={used} color="var(--color-sun)" className="mt-3" />
         </Stat>
-        <Stat label="Average chance to convert" value={kpis.avg_conversion} format={pct}
+        <Stat label="Average chance to sign" value={kpis.avg_conversion} format={pct}
           hint={`${num(kpis.flats_reached)} households reached`} />
       </StatGroup>
 
       {excluded.length > 0 && (
         <p className="px-1 text-[13px] text-muted">
-          {num(kpis.total_count - kpis.eligible_count)} societies excluded:{" "}
+          {num(kpis.total_count - kpis.eligible_count)} societies left out:{" "}
           {excluded.map(([reason, n], i) => (
             <span key={reason}>{i > 0 && ", "}<span className="text-ink tabular-nums">{num(n)}</span> {reason.toLowerCase()}</span>
           ))}.
@@ -59,14 +59,15 @@ export default function OverviewPage({ result, focusId, onSelect, onViewLeads }:
       )}
       {allocation.method.startsWith("ILP") && kpis.selected_count > 0 && (
         <p className="-mt-2 px-1 text-[13px] text-muted">
-          Farm filled by integer linear programming (0/1 knapsack):{" "}
-          <span className="text-ink tabular-nums">{inrShort(allocation.expected_value)}</span> expected value a month
+          We picked the mix of societies that gets the most out of your farm:{" "}
+          <span className="text-ink tabular-nums">{inrShort(allocation.expected_value)}</span> of likely savings a month
           {allocation.greedy_count === 0
-            ? <>. A simple greedy fill would pick none: the top society alone is larger than the farm.</>
+            ? <>. Simply going down the list would pick no one, because the top society alone is bigger than the farm.</>
             : gain >= 0.005
-              ? <>, <span className="font-medium text-good tabular-nums">+{pct(gain)}</span> over a simple greedy fill
-                  (which uses {pct(greedyUsed)} of the farm).</>
-              : <>, the same as a simple greedy fill.</>}
+              ? <>, <span className="font-medium text-good tabular-nums">{pct(gain)} more</span> than simply going down
+                  the list in order (which would use only {pct(greedyUsed)} of the farm).</>
+              : <>, the same as simply going down the list in order.</>}
+          <span className="text-faint"> Method: integer linear programming.</span>
         </p>
       )}
 
@@ -79,7 +80,7 @@ export default function OverviewPage({ result, focusId, onSelect, onViewLeads }:
         </Card>
 
         <Card className="flex flex-col">
-          <CardHeader title="Pitch these first" hint="Best total expected value for the farm"
+          <CardHeader title="Pitch these first" hint="The best mix for your farm"
             action={<Button variant="ghost" size="sm" onClick={onViewLeads}>All leads <Icon.arrow /></Button>} />
           <ol className="flex-1 px-2 pb-2">
             {top.length === 0 && (
@@ -91,7 +92,7 @@ export default function OverviewPage({ result, focusId, onSelect, onViewLeads }:
               <li key={s.id}>
                 {i === firstWaiting && (
                   <div className="mx-3 mt-2 mb-1 border-t border-line pt-3 text-[11px] font-medium tracking-wide text-faint uppercase">
-                    Next in line · not in the best mix for this farm
+                    Also good · doesn&apos;t fit the farm as well
                   </div>
                 )}
                 <button onClick={() => onSelect(s)}
@@ -103,7 +104,7 @@ export default function OverviewPage({ result, focusId, onSelect, onViewLeads }:
                       {s.name}
                     </span>
                     <span className="mt-0.5 block truncate text-[12px] text-muted">
-                      {s.city} · saves {inrShort(s.monthly_savings)}/mo
+                      {s.city} · saves {inrShort(s.monthly_savings)} a month
                     </span>
                   </span>
                   <span className="text-right">
