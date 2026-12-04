@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { toast } from "sonner";
 
 import { Button, cx, Icon } from "@/components/ui";
 import { inr } from "@/lib/format";
@@ -11,27 +12,28 @@ import type { Language, Pitch } from "@/lib/types";
  * A written pitch as something to show or send:
  *  - PitchDeck: full-screen slides to present in the committee meeting (arrow keys, F for full screen).
  *  - PrintPitch: the browser's print dialog with either an A4 report or the slides, saved as a PDF.
+ *  - savePptx: the same slides as an editable PowerPoint file (pitchPptx.ts).
  * Everything comes from the pitch: its text (already in the chosen language) and its numbers.
  */
 
-const LANG: Record<Language, string> = { English: "en", Hindi: "hi", Marathi: "mr" };
+export const LANG: Record<Language, string> = { English: "en", Hindi: "hi", Marathi: "mr" };
 
-const perUnit = (v: number) => `₹${v.toFixed(2)}`;
+export const perUnit = (v: number) => `₹${v.toFixed(2)}`;
 
-function summary(p: Pitch) {
+export function summary(p: Pitch) {
   const ss = p.numbers.societies;
   const flats = ss.reduce((a, s) => a + s.flats, 0);
   const month = ss.reduce((a, s) => a + s.saves_per_month, 0);
   return { ss, flats, month, year: month * 12, perFlat: flats ? month / flats : 0, group: ss.length > 1 };
 }
 
-function longDate(p: Pitch) {
+export function longDate(p: Pitch) {
   return new Date(`${p.numbers.date}T00:00:00`).toLocaleDateString(`${LANG[p.language]}-IN`,
     { day: "numeric", month: "long", year: "numeric" });
 }
 
 /** Paragraphs split into runs of at most `max` characters, so long text continues on the next slide. */
-function pages<T>(items: T[], size: (t: T) => number, max: number): T[][] {
+export function pages<T>(items: T[], size: (t: T) => number, max: number): T[][] {
   const out: T[][] = [];
   let cur: T[] = [];
   let len = 0;
@@ -287,6 +289,7 @@ export function PitchDeck({ pitch, title, onClose }: { pitch: Pitch; title: stri
         </div>
         <div className="flex items-center gap-1">
           <DeckButton onClick={() => setPrinting(true)} label="Save the slides as a PDF">Slides PDF</DeckButton>
+          <DeckButton onClick={() => savePptx(pitch, title)} label="Download as an editable PowerPoint file">PowerPoint</DeckButton>
           <DeckButton onClick={fullscreen} label="Full screen (F)">Full screen</DeckButton>
           <DeckButton onClick={onClose} label="Close (Esc)"><Icon.close /></DeckButton>
         </div>
@@ -306,6 +309,17 @@ function DeckButton({ onClick, disabled, label, children }: {
       {children}
     </button>
   );
+}
+
+// ------------------------------------------------------------------ PowerPoint
+
+/** Builds and downloads the .pptx; the builder and pptxgenjs load only on first use. */
+function savePptx(pitch: Pitch, title: string) {
+  const done = toast.loading("Making the PowerPoint…");
+  import("@/components/client/pitchPptx")
+    .then((m) => m.downloadPptx(pitch, title))
+    .then(() => toast.success("PowerPoint downloaded", { id: done, description: "Edit it in PowerPoint, Keynote or Google Slides." }))
+    .catch((e: Error) => toast.error("Couldn't make the PowerPoint", { id: done, description: e.message }));
 }
 
 // ------------------------------------------------------------------ PDF (print)
@@ -488,6 +502,10 @@ export function PitchExports({ pitch, title, onPresent }: { pitch: Pitch | undef
       <Button size="sm" disabled={!pitch || printing} onClick={() => setPrinting(true)}
         title="A one-page proposal to attach to your message. Choose “Save as PDF” in the print dialog.">
         PDF report
+      </Button>
+      <Button size="sm" disabled={!pitch} onClick={() => pitch && savePptx(pitch, title)}
+        title="The slides as a PowerPoint file your team can edit before the meeting">
+        PowerPoint
       </Button>
       {printing && pitch && <PrintPitch pitch={pitch} title={title} kind="report" onDone={() => setPrinting(false)} />}
     </>
