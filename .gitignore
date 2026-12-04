@@ -9,3 +9,6 @@ notebooks/solarleads_metrics.json
 # Backend secrets and the client's saved societies
 backend/.env
 backend/solarleads.db
+
+# Local virtualenv
+backend/.venv/
