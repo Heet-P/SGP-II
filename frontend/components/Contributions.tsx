@@ -33,7 +33,7 @@ export default function Contributions({
           );
         })}
       </ul>
-      <p className="mt-2.5 text-[11px] text-muted">Green pushes the conversion chance up; red pulls it down.</p>
+      <p className="mt-2.5 text-[11px] text-muted">Green bars raise the chance to sign. Red bars lower it.</p>
     </div>
   );
 }

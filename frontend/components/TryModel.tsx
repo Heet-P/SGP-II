@@ -22,11 +22,11 @@ const DEFAULT: SocietyInput = {
 
 const RANGES: { key: keyof SocietyInput; label: string; min: number; max: number; step: number; fmt: (v: number) => string }[] = [
   { key: "num_flats", label: "Flats", min: 30, max: 450, step: 5, fmt: (v) => num(v) },
-  { key: "avg_monthly_consumption_kwh", label: "Monthly consumption", min: 2500, max: 200000, step: 500, fmt: (v) => `${num(v)} kWh` },
-  { key: "current_tariff_rs_per_unit", label: "Current tariff", min: 8.3, max: 13.8, step: 0.1, fmt: (v) => `₹${v.toFixed(2)}` },
-  { key: "estimated_solar_tariff_rs_per_unit", label: "Solar tariff offered", min: 6.5, max: 11.7, step: 0.1, fmt: (v) => `₹${v.toFixed(2)}` },
+  { key: "avg_monthly_consumption_kwh", label: "Electricity used a month", min: 2500, max: 200000, step: 500, fmt: (v) => `${num(v)} units` },
+  { key: "current_tariff_rs_per_unit", label: "Price paid today (a unit)", min: 8.3, max: 13.8, step: 0.1, fmt: (v) => `₹${v.toFixed(2)}` },
+  { key: "estimated_solar_tariff_rs_per_unit", label: "Solar price offered (a unit)", min: 6.5, max: 11.7, step: 0.1, fmt: (v) => `₹${v.toFixed(2)}` },
   { key: "distance_to_solar_farm_km", label: "Distance to farm", min: 1, max: 180, step: 1, fmt: (v) => `${v} km` },
-  { key: "building_age_years", label: "Building age", min: 1, max: 39, step: 1, fmt: (v) => `${v} yrs` },
+  { key: "building_age_years", label: "Building age", min: 1, max: 39, step: 1, fmt: (v) => `${v} years` },
 ];
 
 /** `bare` drops the card and title, for use inside a sheet that supplies its own. */
@@ -59,8 +59,8 @@ export default function TryModel({ card, bare = false }: { card: ModelCard | nul
     <section className={bare ? "p-4" : "rounded-2xl bg-surface shadow-card p-5"}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          {!bare && <h3 className="font-semibold">Try it: classify a society that isn&apos;t in the dataset</h3>}
-          <p className="text-xs text-muted">Every change goes to the same model; nothing here is precomputed.</p>
+          {!bare && <h3 className="font-semibold">Try your own society</h3>}
+          {!bare && <p className="text-xs text-muted">Change anything and the model scores it again straight away.</p>}
         </div>
         <button onClick={() => setInput(DEFAULT)} className="text-xs font-medium text-muted hover:text-ink">Reset inputs</button>
       </div>
@@ -70,7 +70,7 @@ export default function TryModel({ card, bare = false }: { card: ModelCard | nul
           <div className="grid grid-cols-2 gap-3">
             <Select label="District" value={input.district} options={card?.districts ?? [input.district]}
               onChange={(v) => set({ district: v })} />
-            <Select label="Current provider" value={input.current_provider} options={card?.providers ?? [input.current_provider]}
+            <Select label="Electricity company" value={input.current_provider} options={card?.providers ?? [input.current_provider]}
               onChange={(v) => set({ current_provider: v })} />
           </div>
           {RANGES.map((r) => (
@@ -87,14 +87,14 @@ export default function TryModel({ card, bare = false }: { card: ModelCard | nul
         </div>
 
         <div>
-          {error && <p className="text-sm text-red-700">Couldn&apos;t classify: {error}</p>}
+          {error && <p className="text-sm text-red-700">Couldn&apos;t score this society ({error}).</p>}
           {result && (
             <>
               <ProbGauge prob={result.prob} />
               <dl className="mt-5 space-y-2 text-sm">
                 <div className="flex justify-between">
-                  <dt className="text-muted">Estimated savings</dt>
-                  <dd className="font-semibold tabular-nums">{inr(result.estimated_monthly_savings_rs)}/mo</dd>
+                  <dt className="text-muted">Would save</dt>
+                  <dd className="font-semibold tabular-nums">{inr(result.estimated_monthly_savings_rs)} a month</dd>
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-muted">Scored in</dt>
@@ -102,7 +102,7 @@ export default function TryModel({ card, bare = false }: { card: ModelCard | nul
                 </div>
               </dl>
               <p className="mt-4 text-[11px] leading-relaxed text-muted">
-                Savings are worked out the same way as in the dataset: (current tariff − solar tariff) × consumption.
+                Savings = (price paid today − solar price) × units used a month.
               </p>
             </>
           )}

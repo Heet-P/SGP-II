@@ -14,9 +14,9 @@ from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnec
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, ValidationError
 
-from .dataset import load_societies
-from .model import card, dataset_with_roles, explain, predict, reasons, with_offer
-from .scoring import FARM_SITES, ScenarioParams, run_groups, run_scenario
+from . import pitch, store
+from .model import card, dataset_with_roles, explain, load_dataset, predict, reasons, with_offer
+from .scoring import FARM_SITES, ScenarioParams, all_societies, run_groups, run_scenario, score
 from .stream import LiveClassifier
 
 app = FastAPI(title="Solar Society Lead Platform API", version="0.1.0")
@@ -85,19 +85,23 @@ def explain_society(society_id: str, distance_km: float | None = Query(None, ge=
 
     Pass the scenario's distance_km and offer (₹/unit) so the reasoning matches the scenario's score.
     """
-    df = load_societies()
+    df = all_societies()
     match = df[df["society_id"] == society_id]
     if match.empty:
         raise HTTPException(status_code=404, detail=f"Unknown society '{society_id}'")
     row = match.iloc[[0]]
     if distance_km is not None and offer is not None:
         row = with_offer(row, distance_km, offer)
+    elif society_id.startswith("C-"):
+        # The client's own societies have no fixed distance or price; they come from the scenario.
+        raise HTTPException(status_code=422, detail="Pass distance_km and offer for your own societies")
     contrib = explain(row.iloc[0])
     return {
         "id": society_id,
         "contributions": [{"feature": k, "value": round(v, 3)} for k, v in contrib.items()],
         "strength": contrib.idxmax(),
         "weakness": contrib.idxmin() if contrib.min() < 0 else None,
+        "reasons": reasons(row.iloc[0]),
     }
 
 
@@ -159,6 +163,128 @@ def groups(params: ScenarioParams, max_groups: int = Query(6, ge=1, le=12)):
     if params.site_id not in {s["id"] for s in FARM_SITES}:
         raise HTTPException(status_code=422, detail=f"Unknown site_id '{params.site_id}'")
     return run_groups(params, max_groups)
+
+
+# ------------------------------------------------------------------ client workspace
+
+
+def _check_site(params: ScenarioParams):
+    if params.site_id not in {s["id"] for s in FARM_SITES}:
+        raise HTTPException(status_code=422, detail=f"Unknown site_id '{params.site_id}'")
+
+
+@app.get("/api/meta")
+def meta():
+    """Choices for the client's forms, and whether the AI pitch writer is configured."""
+    return {"cities": sorted(store.CITY_DISTRICT), "providers": store.PROVIDERS, "stages": store.STAGES,
+            "pitch": pitch.status()}
+
+
+@app.get("/api/insights")
+def insights():
+    """How past pitches in the dataset turned out: overall and by district and electricity company."""
+    df = load_dataset()
+    decided = df[df["pitch_outcome"].isin(["Converted", "Rejected"])]
+
+    def rates(col: str) -> list[dict]:
+        g = decided.groupby(col)["pitch_outcome"].agg(pitched="size", converted=lambda x: int((x == "Converted").sum()))
+        g["rate"] = g["converted"] / g["pitched"]
+        return [{"name": k, "pitched": int(r.pitched), "converted": int(r.converted), "rate": round(float(r.rate), 4)}
+                for k, r in g.sort_values("rate", ascending=False).iterrows()]
+
+    converted = int((decided["pitch_outcome"] == "Converted").sum())
+    return {
+        "pitched": int(len(decided)),
+        "converted": converted,
+        "rate": round(converted / len(decided), 4),
+        "open": int((df["pitch_outcome"] == "Pending").sum()),
+        "by_district": rates("district"),
+        "by_provider": rates("current_provider"),
+    }
+
+
+class PreviewRequest(BaseModel):
+    society: store.NewSociety
+    params: ScenarioParams
+
+
+@app.post("/api/preview")
+def preview(req: PreviewRequest):
+    """Score a society the client is typing in, at their farm's distance and price, without saving it."""
+    _check_site(req.params)
+    try:
+        req.society.check()
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    started = time.perf_counter()
+    r = score(store.to_frame([req.society.model_dump()]), req.params).iloc[0]
+    contrib = explain(r)
+    return {
+        "prob": round(float(r["conversion_probability"]), 4),
+        "distance_km": float(r["distance_km"]),
+        "offer": float(r["solar_offer_rs_per_unit"]),
+        "monthly_savings": float(r["monthly_savings_rs"]),
+        "savings_per_flat": float(r["savings_per_flat_rs"]),
+        "eligible": bool(r["eligible"]),
+        "reason": r["ineligible_reason"],
+        "reasons": reasons(r),
+        "contributions": [{"feature": k, "value": round(v, 3)} for k, v in contrib.items()],
+        "latency_ms": round((time.perf_counter() - started) * 1000, 1),
+    }
+
+
+@app.post("/api/my-societies")
+def add_society(society: store.NewSociety):
+    try:
+        store.add(society)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    return {"id": society.id}
+
+
+class NewSocietyBatch(BaseModel):
+    societies: list[store.NewSociety] = Field(min_length=1, max_length=1000)
+
+
+@app.post("/api/my-societies/batch")
+def add_societies(batch: NewSocietyBatch):
+    try:
+        store.add_many(batch.societies)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    return {"added": len(batch.societies)}
+
+
+class StageUpdate(BaseModel):
+    stage: str
+
+
+@app.patch("/api/my-societies/{society_id}")
+def update_society(society_id: str, update: StageUpdate):
+    try:
+        found = store.set_stage(society_id, update.stage)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    if not found:
+        raise HTTPException(status_code=404, detail=f"Unknown society '{society_id}'")
+    return {"id": society_id, "stage": update.stage}
+
+
+@app.delete("/api/my-societies/{society_id}")
+def delete_society(society_id: str):
+    if not store.remove(society_id):
+        raise HTTPException(status_code=404, detail=f"Unknown society '{society_id}'")
+    return {"id": society_id}
+
+
+@app.post("/api/pitch")
+def write_pitch(req: pitch.PitchRequest):
+    """A tailored pitch for one society or a group, written from the scenario's numbers."""
+    _check_site(req.params)
+    try:
+        return pitch.write_pitch(req)
+    except KeyError as e:
+        raise HTTPException(status_code=404, detail=str(e))
 
 
 @app.websocket("/ws/live")

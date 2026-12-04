@@ -17,12 +17,12 @@ export default function AccuracyChart({ history: all, baseline, testAccuracy }: 
   const history = all.filter((h) => h.n >= MIN_ROWS);
   return (
     <div className="rounded-2xl bg-surface shadow-card p-5">
-      <h3 className="font-semibold">Accuracy as rows stream in</h3>
-      <p className="text-xs text-muted">Only held-out rows count: the model never saw them during training.</p>
+      <h3 className="font-semibold">How often the model is right</h3>
+      <p className="text-xs text-muted">Counted only on test societies, which the model never saw while it was learning.</p>
       <div className="mt-3 h-[230px]">
         {history.length < 2 ? (
           <div className="grid h-full place-items-center text-sm text-muted">
-            Plotting starts after {MIN_ROWS} held-out rows…
+            The chart starts after {MIN_ROWS} test societies…
           </div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
@@ -32,16 +32,16 @@ export default function AccuracyChart({ history: all, baseline, testAccuracy }: 
                 tickLine={false} axisLine={false} allowDecimals={false} />
               <YAxis domain={[0.2, 1]} tickFormatter={pct} tick={{ fontSize: 11, fill: "#6b6f7b" }} width={40}
                 tickLine={false} axisLine={false} />
-              <Tooltip formatter={(v, name) => [pct(Number(v)), name === "accuracy" ? "Cumulative" : "Last 100 rows"]}
-                labelFormatter={(n) => `${n} held-out rows`}
+              <Tooltip formatter={(v, name) => [pct(Number(v)), name === "accuracy" ? "Overall" : "Last 100"]}
+                labelFormatter={(n) => `After ${n} test societies`}
                 contentStyle={{ borderRadius: 8, border: "1px solid #e7e5df", fontSize: 12 }} />
               {baseline != null && (
                 <ReferenceLine y={baseline} stroke="#9aa0ac" strokeDasharray="4 4"
-                  label={{ value: `Always "Rejected" ${pct(baseline)}`, position: "insideBottomLeft", fontSize: 11, fill: "#6b6f7b" }} />
+                  label={{ value: `Always guessing "no": ${pct(baseline)}`, position: "insideBottomLeft", fontSize: 11, fill: "#6b6f7b" }} />
               )}
               {testAccuracy != null && (
                 <ReferenceLine y={testAccuracy} stroke="#16a34a" strokeDasharray="4 4"
-                  label={{ value: `Full test set ${pct(testAccuracy)}`, position: "insideTopRight", fontSize: 11, fill: "#16a34a" }} />
+                  label={{ value: `Model on all test societies: ${pct(testAccuracy)}`, position: "insideTopRight", fontSize: 11, fill: "#16a34a" }} />
               )}
               <Line dataKey="rolling" stroke="#f5b301" strokeWidth={1.5} dot={false} isAnimationActive={false} />
               <Line dataKey="accuracy" stroke="#14161c" strokeWidth={2.2} dot={false} isAnimationActive={false} />
@@ -50,8 +50,8 @@ export default function AccuracyChart({ history: all, baseline, testAccuracy }: 
         )}
       </div>
       <div className="mt-2 flex gap-4 text-[11px] text-muted">
-        <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 bg-ink" />Cumulative</span>
-        <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 bg-sun" />Last 100 rows</span>
+        <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 bg-ink" />Overall</span>
+        <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 bg-sun" />Last 100 societies</span>
       </div>
     </div>
   );

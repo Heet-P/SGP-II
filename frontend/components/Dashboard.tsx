@@ -33,7 +33,7 @@ const DEFAULT_PARAMS: ScenarioParams = {
 const TITLES: Record<Page, string> = {
   overview: "Overview",
   leads: "Leads",
-  live: "Live model",
+  live: "Live scoring",
   dataset: "Dataset",
 };
 
@@ -82,7 +82,7 @@ export default function Dashboard() {
   const start = () => {
     if (!live.started) {
       live.start();
-      toast("Live classification started", { description: "Rows are streaming through the model." });
+      toast("Live scoring started", { description: "Societies are being scored one by one." });
     }
     setPage("live");
   };
@@ -98,8 +98,8 @@ export default function Dashboard() {
       return <>Ranking {num(result.kpis.total_count)} societies for a <span className="text-ink">{result.params.capacity_mw} MW</span> farm
         at <span className="text-ink">{result.farm.name.replace(" (reference site)", "")}</span>.</>;
     }
-    if (page === "leads") return "Every eligible society, ranked by expected value. Open any row for the full picture.";
-    if (page === "live") return "Rows from your dataset stream through the trained model and are scored as they arrive.";
+    if (page === "leads") return "Every society that qualifies, best first. “In the plan” marks the best mix of societies for your farm. Click any row for the details.";
+    if (page === "live") return "Watch the model score societies one at a time. For test societies we already know what really happened, so you can see when it is right.";
     return null;
   }, [page, result]);
 
@@ -150,8 +150,11 @@ export default function Dashboard() {
 
         {error && scenarioPages && (
           <div className="mb-5 rounded-xl bg-red-50 px-4 py-3 text-[13px] text-red-800">
-            Can&apos;t reach the API at <code className="font-mono">{API_URL}</code> ({error}). Start it with{" "}
-            <code className="font-mono">uvicorn app.main:app --reload</code> from the <code>backend</code> folder.
+            Can&apos;t reach the SolarLeads server right now. Please check that it is running and try again.
+            <span className="mt-1 block text-[12px] text-red-700/80">
+              Technical detail: {API_URL} ({error}). Start it with <code className="font-mono">uvicorn app.main:app --reload</code> in
+              the <code>backend</code> folder.
+            </span>
           </div>
         )}
 
@@ -164,8 +167,8 @@ export default function Dashboard() {
 
         {scenarioPages && (
           <p className="mt-8 text-[12px] text-faint">
-            Pending societies from the project dataset, scored by the logistic regression model trained when the API starts.
-            Map positions are approximate (city level).
+            Societies that have not been pitched yet, from the project data. Scores come from a model that learned from
+            past pitches. Map positions are approximate (city level).
           </p>
         )}
       </AppShell>

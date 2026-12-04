@@ -33,13 +33,13 @@ FEATURES = NUMERIC + CATEGORICAL
 
 LABELS = {
     "num_flats": "Number of flats",
-    "avg_monthly_consumption_kwh": "Monthly consumption",
-    "current_tariff_rs_per_unit": "Current tariff",
+    "avg_monthly_consumption_kwh": "Electricity used a month",
+    "current_tariff_rs_per_unit": "Price paid today",
     "distance_to_solar_farm_km": "Distance to farm",
     "building_age_years": "Building age",
-    "estimated_solar_tariff_rs_per_unit": "Solar tariff offered",
-    "estimated_monthly_savings_rs": "Estimated savings",
-    "current_provider": "Current provider",
+    "estimated_solar_tariff_rs_per_unit": "Solar price offered",
+    "estimated_monthly_savings_rs": "Monthly savings",
+    "current_provider": "Electricity company",
     "district": "District",
 }
 
@@ -147,14 +147,24 @@ def explain(row: pd.Series | dict) -> pd.Series:
     return pd.Series({LABELS[f]: v for f, v in _contributions(row).items()}).sort_values()
 
 
+def _indian(v: float) -> str:
+    """Whole number with Indian digit grouping: 283511 -> 2,83,511."""
+    digits = f"{abs(round(v)):d}"
+    head, tail = digits[:-3], digits[-3:]
+    while len(head) > 2:
+        tail = f"{head[-2:]},{tail}"
+        head = head[:-2]
+    return ("-" if v < 0 else "") + (f"{head},{tail}" if head else tail)
+
+
 FORMAT = {
-    "num_flats": lambda v: f"{v:,.0f} flats",
-    "avg_monthly_consumption_kwh": lambda v: f"{v:,.0f} kWh",
+    "num_flats": lambda v: _indian(v),
+    "avg_monthly_consumption_kwh": lambda v: f"{_indian(v)} units",
     "current_tariff_rs_per_unit": lambda v: f"₹{v:.2f}/unit",
     "distance_to_solar_farm_km": lambda v: f"{v:,.0f} km",
     "building_age_years": lambda v: f"{v:,.0f} years",
     "estimated_solar_tariff_rs_per_unit": lambda v: f"₹{v:.2f}/unit",
-    "estimated_monthly_savings_rs": lambda v: f"₹{v:,.0f} a month",
+    "estimated_monthly_savings_rs": lambda v: f"₹{_indian(v)} a month",
 }
 
 
@@ -173,12 +183,14 @@ def reasons(row: pd.Series | dict, top: int = 4) -> list[dict]:
         effect = "raises" if up else "lowers"
         if feature in NUMERIC:
             x = float(dict(row)[feature])
-            side = "above" if x >= means[feature] else "below"
-            text = (f"{LABELS[feature]} of {FORMAT[feature](x)} is {side} the typical "
-                    f"{FORMAT[feature](means[feature])}, which {effect} the chance.")
+            side = "more" if x >= means[feature] else "less"
+            text = (f"{LABELS[feature]}: {FORMAT[feature](x)}, {side} than a typical society "
+                    f"({FORMAT[feature](means[feature])}). This {effect} the chance.")
         else:
-            record = "a better" if up else "a weaker"
-            text = f"{dict(row)[feature]} ({LABELS[feature].lower()}) has {record} track record in past pitches."
+            often = "more" if up else "less"
+            place = "with this company" if feature == "current_provider" else "in this district"
+            text = (f"{LABELS[feature]}: {dict(row)[feature]}. In the past, societies {place} signed up {often} often. "
+                    f"This {effect} the chance.")
         out.append({"feature": LABELS[feature], "effect": "up" if up else "down", "weight": round(abs(value), 3), "text": text})
     return out
 

@@ -14,7 +14,11 @@ const RISK_STYLE: Record<PitchGroup["risk"], string> = {
 };
 
 /** Recommended groups of nearby societies to pitch together, best first. */
-export default function PitchGroups({ groups, loading }: { groups: PitchGroup[] | null; loading: boolean }) {
+export default function PitchGroups({ groups, loading, onPitch }: {
+  groups: PitchGroup[] | null;
+  loading: boolean;
+  onPitch: (g: PitchGroup) => void;
+}) {
   if (!groups) {
     return (
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -31,23 +35,23 @@ export default function PitchGroups({ groups, loading }: { groups: PitchGroup[] 
   }
   return (
     <div className={cx("grid gap-4 transition-opacity duration-200 md:grid-cols-2 xl:grid-cols-3", loading && "opacity-60")}>
-      {groups.map((g) => <GroupCard key={`${g.rank}-${g.area}-${g.size}`} g={g} />)}
+      {groups.map((g) => <GroupCard key={`${g.rank}-${g.area}-${g.size}`} g={g} onPitch={() => onPitch(g)} />)}
     </div>
   );
 }
 
-function GroupCard({ g }: { g: PitchGroup }) {
+function GroupCard({ g, onPitch }: { g: PitchGroup; onPitch: () => void }) {
   const [expanded, setExpanded] = useState(false);
   const shown = expanded ? g.members : g.members.slice(0, 4);
 
   const copy = async () => {
     const lines = [
       `Pitch group ${g.rank} · ${g.area} (${g.risk}, ${g.reward})`,
-      `${g.size} societies · ${num(g.flats)} flats · fills ${pct(g.fill)} of the farm`,
+      `${g.size} societies · ${num(g.flats)} flats · uses ${pct(g.fill)} of the farm`,
       `Expected to sign: ${g.expected_signups.toFixed(1)} of ${g.size} · combined savings ${inrShort(g.monthly_savings)}/month`,
-      `Simulated (${num(g.simulation.runs)} rounds): ${g.simulation.signups_low}–${g.simulation.signups_high} of ${g.size} sign 9 times out of 10`,
+      `Usually ${g.simulation.signups_low} to ${g.simulation.signups_high} of the ${g.size} sign up (9 out of 10 simulated pitches)`,
       "",
-      ...g.members.map((m) => `- ${m.name}, ${m.city}: ${pct(m.prob)} chance, saves ${inrShort(m.monthly_savings)}/month`),
+      ...g.members.map((m) => `- ${m.name}, ${m.city}: ${pct(m.prob)} chance to sign, saves ${inrShort(m.monthly_savings)} a month`),
     ];
     await navigator.clipboard.writeText(lines.join("\n")).catch(() => {});
     toast.success(`Group ${g.rank} brief copied`, { description: `${g.size} societies in ${g.area}` });
@@ -71,7 +75,7 @@ function GroupCard({ g }: { g: PitchGroup }) {
       <dl className="mt-5 grid grid-cols-3 border-y border-line">
         <Figure label="Likely to sign" value={`${g.expected_signups.toFixed(1)}`} sub={`of ${g.size}`} />
         <Figure label="Saves / month" value={inrShort(g.monthly_savings)} sub="combined" border />
-        <Figure label="Farm filled" value={pct(g.fill)} border>
+        <Figure label="Farm used" value={pct(g.fill)} border>
           <Meter value={g.fill} color="var(--color-sun)" className="mt-2" />
         </Figure>
       </dl>
@@ -80,8 +84,11 @@ function GroupCard({ g }: { g: PitchGroup }) {
         {shown.map((m) => (
           <li key={m.id} className="grid grid-cols-[1fr_auto] items-center gap-3 rounded-lg px-3 py-1.5">
             <span className="min-w-0">
-              <span className="block truncate text-[13px] font-medium">{m.name}</span>
-              <span className="block truncate text-[12px] text-muted">{num(m.num_flats)} flats · saves {inrShort(m.monthly_savings)}/mo</span>
+              <span className="flex items-center gap-1.5">
+                <span className="truncate text-[13px] font-medium">{m.name}</span>
+                {m.source === "yours" && <span className="shrink-0 rounded bg-ink px-1 text-[10px] font-medium text-white">Yours</span>}
+              </span>
+              <span className="block truncate text-[12px] text-muted">{num(m.num_flats)} flats · saves {inrShort(m.monthly_savings)} a month</span>
             </span>
             <span className="flex items-center gap-2">
               <Meter value={m.prob} color={m.prob >= 0.5 ? "var(--color-good)" : "var(--color-bad)"} className="w-10" />
@@ -110,8 +117,9 @@ function GroupCard({ g }: { g: PitchGroup }) {
         </ul>
       </div>
 
-      <div className="mt-5 flex justify-end border-t border-line px-5 py-3">
-        <Button size="sm" onClick={copy}><Icon.copy /> Copy group brief</Button>
+      <div className="mt-5 flex justify-end gap-2 border-t border-line px-5 py-3">
+        <Button variant="ghost" size="sm" onClick={copy}><Icon.copy /> Copy brief</Button>
+        <Button variant="primary" size="sm" onClick={onPitch}><Icon.sparkle /> Write pitch</Button>
       </div>
     </Card>
   );
@@ -125,7 +133,7 @@ function Simulation({ g }: { g: PitchGroup }) {
     <div className="mx-5 mt-4 rounded-xl bg-subtle px-4 py-3">
       <div className="flex items-baseline justify-between gap-3">
         <h4 className="text-[11px] font-semibold tracking-[0.1em] text-faint uppercase">If you pitch them</h4>
-        <span className="text-[11px] text-faint">{num(s.runs)} simulated rounds</span>
+        <span className="text-[11px] text-faint">tried {num(s.runs)} times</span>
       </div>
       <div className="mt-2.5 flex h-12 items-end gap-[2px]" aria-hidden>
         {s.distribution.map((share, k) => (
@@ -136,11 +144,12 @@ function Simulation({ g }: { g: PitchGroup }) {
         ))}
       </div>
       <div className="mt-1 flex justify-between text-[10px] text-faint tabular-nums">
-        <span>0 sign</span><span>all {g.size}</span>
+        <span>none sign</span><span>all {g.size} sign</span>
       </div>
       <p className="mt-2 text-[13px] leading-snug">
-        <span className="font-medium tabular-nums">{s.signups_low}–{s.signups_high} of {g.size}</span> sign 9 times out of 10.
-        The farm ends up at least half full in <span className="font-medium tabular-nums">{pct(s.chance_half_full)}</span> of rounds.
+        Usually <span className="font-medium tabular-nums">{s.signups_low} to {s.signups_high}</span> of the {g.size} sign up
+        (in 9 out of 10 tries). In <span className="font-medium tabular-nums">{pct(s.chance_half_full)}</span> of tries, enough sign up
+        to use at least half of the farm.
       </p>
     </div>
   );

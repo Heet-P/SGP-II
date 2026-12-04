@@ -10,32 +10,35 @@ import type { DatasetPage, DatasetRow } from "@/lib/types";
 const PAGE_SIZE = 25;
 
 const COLUMN_LABELS: Record<string, string> = {
-  role: "Role in demo",
+  role: "Used for",
   society_id: "Society ID",
   society_name: "Society",
   city: "City",
   district: "District",
   pincode: "Pincode",
   num_flats: "Flats",
-  avg_monthly_consumption_kwh: "Consumption (kWh/mo)",
-  current_provider: "Provider",
-  current_tariff_rs_per_unit: "Tariff (₹/unit)",
-  distance_to_solar_farm_km: "Distance (km)",
-  building_age_years: "Age (yrs)",
-  estimated_solar_tariff_rs_per_unit: "Solar tariff (₹/unit)",
-  estimated_monthly_savings_rs: "Est. savings (₹/mo)",
+  avg_monthly_consumption_kwh: "Electricity used (units a month)",
+  current_provider: "Electricity company",
+  current_tariff_rs_per_unit: "Price paid (₹ a unit)",
+  distance_to_solar_farm_km: "Distance to farm (km)",
+  building_age_years: "Building age (years)",
+  estimated_solar_tariff_rs_per_unit: "Solar price (₹ a unit)",
+  estimated_monthly_savings_rs: "Would save (₹ a month)",
   secretary_name: "Secretary",
   secretary_phone: "Phone",
   secretary_email: "Email",
   pitch_priority_score: "Priority score",
-  pitch_outcome: "Outcome",
+  pitch_outcome: "Result",
 };
 
+// `id` is the backend's role name; `label` is what people see.
 const ROLES = [
-  { id: "Train", color: "#64748b", bg: "#f1f5f9", text: "The model learns from these rows. They never appear in the live stream." },
-  { id: "Held-out", color: "#7c3aed", bg: "#f5f3ff", text: "Hidden during training. Streamed live and checked against their real outcome." },
-  { id: "Pending", color: "#0284c7", bg: "#f0f9ff", text: "Not pitched yet, so no outcome. Streamed live and scored as new leads." },
+  { id: "Train", label: "Learning", color: "#64748b", bg: "#f1f5f9", text: "Past pitches the model learns from. They are not shown in live scoring." },
+  { id: "Held-out", label: "Test", color: "#7c3aed", bg: "#f5f3ff", text: "Past pitches kept hidden while the model learns. Live scoring checks the model against what really happened." },
+  { id: "Pending", label: "New leads", color: "#0284c7", bg: "#f0f9ff", text: "Societies not pitched yet, so there is no result. Live scoring predicts whether they will sign." },
 ] as const;
+
+const OUTCOME_LABELS: Record<string, string> = { Converted: "Signed up", Rejected: "Said no", Pending: "Not pitched yet" };
 
 const OUTCOME_COLORS: Record<string, string> = { Converted: "#16a34a", Rejected: "#dc2626", Pending: "#0284c7" };
 
@@ -85,13 +88,17 @@ export default function DatasetReview({ started, onStart, embedded = false }: {
         <div>
           {!embedded && (
             <>
-              <div className="text-[12px] font-medium text-sun-ink">Step 1 of 2 · Review the data</div>
-              <h1 className="mt-1.5 text-[26px] font-semibold tracking-tight">The dataset the model works from</h1>
+              <div className="text-[12px] font-medium text-sun-ink">Step 1 of 2 · Look at the data</div>
+              <h1 className="mt-1.5 text-[26px] font-semibold tracking-tight">The data behind SolarLeads</h1>
+              <p className="mt-1.5 max-w-2xl text-[14px] text-muted">
+                Each row is one housing society and the result of pitching solar to it. Have a look, then press Start
+                to watch the model score societies one at a time.
+              </p>
             </>
           )}
           <p className="mt-1 text-[14px] text-muted">
             <span className="font-mono text-[13px]">maharashtra_solar_societies_synthetic.csv</span>
-            {data && <> · {num(data.total)} rows · {data.columns.length - 1} columns</>}
+            {data && <> · {num(data.total)} societies · {data.columns.length - 1} details each</>}
           </p>
         </div>
         <StartButton started={started} onStart={onStart} />
@@ -112,7 +119,7 @@ export default function DatasetReview({ started, onStart, embedded = false }: {
               style={{ ["--tw-ring-color" as string]: r.color }}>
               <div className="flex items-baseline justify-between">
                 <span className="flex items-center gap-2 text-[13px] font-medium">
-                  <span className="h-2 w-2 rounded-full" style={{ background: r.color }} />{r.id}
+                  <span className="h-2 w-2 rounded-full" style={{ background: r.color }} />{r.label}
                 </span>
                 <span className="text-[22px] font-semibold tracking-tight tabular-nums">{data ? num(data.counts.role[r.id] ?? 0) : "—"}</span>
               </div>
@@ -128,18 +135,18 @@ export default function DatasetReview({ started, onStart, embedded = false }: {
             className="w-64 rounded-lg border border-line px-3 py-1.5 text-sm outline-none focus:border-sun" />
           <select value={outcome} onChange={(e) => filter(() => setOutcome(e.target.value))}
             className="rounded-lg border border-line bg-surface px-3 py-1.5 text-sm outline-none focus:border-sun">
-            <option value="">All outcomes</option>
+            <option value="">All results</option>
             {["Converted", "Rejected", "Pending"].map((o) => (
-              <option key={o} value={o}>{o}{data ? ` (${num(data.counts.outcome[o] ?? 0)})` : ""}</option>
+              <option key={o} value={o}>{OUTCOME_LABELS[o]}{data ? ` (${num(data.counts.outcome[o] ?? 0)})` : ""}</option>
             ))}
           </select>
           <select value={role} onChange={(e) => filter(() => setRole(e.target.value))}
             className="rounded-lg border border-line bg-surface px-3 py-1.5 text-sm outline-none focus:border-sun">
-            <option value="">All roles</option>
-            {ROLES.map((r) => <option key={r.id} value={r.id}>{r.id}</option>)}
+            <option value="">All uses</option>
+            {ROLES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
           </select>
           <span className="ml-auto text-sm text-muted">
-            {data && <>Showing <b className="text-ink">{num(data.matching)}</b> of {num(data.total)} rows</>}
+            {data && <>Showing <b className="text-ink">{num(data.matching)}</b> of {num(data.total)} societies</>}
           </span>
         </div>
 
@@ -169,7 +176,7 @@ export default function DatasetReview({ started, onStart, embedded = false }: {
                 </tr>
               ))}
               {data && data.rows.length === 0 && (
-                <tr><td colSpan={columns.length + 1} className="px-3 py-10 text-center text-muted">No rows match these filters.</td></tr>
+                <tr><td colSpan={columns.length + 1} className="px-3 py-10 text-center text-muted">No societies match these filters.</td></tr>
               )}
             </tbody>
           </table>
@@ -195,10 +202,10 @@ function Cell({ column, row }: { column: string; row: DatasetRow }) {
   const v = row[column];
   if (column === "role") {
     const r = ROLES.find((x) => x.id === v)!;
-    return <span className="rounded-full px-2 py-0.5 text-xs font-semibold" style={{ color: r.color, background: r.bg }}>{v}</span>;
+    return <span className="rounded-full px-2 py-0.5 text-xs font-semibold" style={{ color: r.color, background: r.bg }}>{r.label}</span>;
   }
   if (column === "pitch_outcome") {
-    return <span className="rounded-full px-2 py-0.5 text-xs font-semibold text-white" style={{ background: OUTCOME_COLORS[v as string] }}>{v}</span>;
+    return <span className="rounded-full px-2 py-0.5 text-xs font-semibold text-white" style={{ background: OUTCOME_COLORS[v as string] }}>{OUTCOME_LABELS[v as string] ?? v}</span>;
   }
   if (column === "society_name") return <span className="font-medium">{v}</span>;
   if (column === "society_id" || column === "pincode") return <span className="font-mono text-xs">{v}</span>;
@@ -222,7 +229,7 @@ function PageButton({ disabled, onClick, children }: { disabled: boolean; onClic
 function StartButton({ started, onStart }: { started: boolean; onStart: () => void }) {
   return (
     <Button variant="primary" onClick={onStart} className="h-10 px-4">
-      {started ? <>Back to live model <Icon.arrow /></> : <><Icon.play /> Start live classification</>}
+      {started ? <>Back to live scoring <Icon.arrow /></> : <><Icon.play /> Start live scoring</>}
     </Button>
   );
 }

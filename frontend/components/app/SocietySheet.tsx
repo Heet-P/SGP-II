@@ -8,7 +8,7 @@ import Contributions from "@/components/Contributions";
 import { Button, Icon, Meter, Tag } from "@/components/ui";
 import { getExplanation, type Explanation } from "@/lib/api";
 import { inr, inrShort, num, pct } from "@/lib/format";
-import { quadrantColor } from "@/lib/quadrants";
+import { quadrantColor, quadrantLabel } from "@/lib/quadrants";
 import type { Society } from "@/lib/types";
 
 interface Props {
@@ -57,7 +57,7 @@ export default function SocietySheet({ society, total, onClose, onShowOnMap }: P
               <>
                 <div className="flex items-start justify-between gap-4 px-6 pt-6">
                   <div className="min-w-0">
-                    <Tag color={quadrantColor(s.quadrant)}>{s.quadrant}{s.selected ? " · in allocation" : ""}</Tag>
+                    <Tag color={quadrantColor(s.quadrant)}>{quadrantLabel(s.quadrant)}{s.selected ? " · in the plan" : ""}</Tag>
                     <Drawer.Title className="mt-2 truncate text-[20px] font-semibold tracking-tight">{s.name}</Drawer.Title>
                     <Drawer.Description className="mt-0.5 text-[13px] text-muted">
                       {s.city} · {s.provider} · {num(s.num_flats)} flats · rank {num(s.rank)} of {num(total)}
@@ -71,7 +71,7 @@ export default function SocietySheet({ society, total, onClose, onShowOnMap }: P
                 <div className="flex-1 space-y-7 overflow-y-auto px-6 py-6">
                   <div className="grid grid-cols-2 gap-6">
                     <div>
-                      <div className="text-[12px] text-muted">Chance to convert</div>
+                      <div className="text-[12px] text-muted">Chance to sign</div>
                       <div className="mt-1 text-[32px] leading-none font-semibold tracking-tight tabular-nums">{pct(s.prob)}</div>
                       <Meter value={s.prob} color={s.prob >= 0.5 ? "var(--color-good)" : "var(--color-bad)"} className="mt-3" />
                     </div>
@@ -93,7 +93,7 @@ export default function SocietySheet({ society, total, onClose, onShowOnMap }: P
 
                   <div>
                     {explanation ? (
-                      <Contributions items={explanation.contributions} limit={6} title="Why the model scored it this way" />
+                      <Contributions items={explanation.contributions} limit={6} title="Why this score" />
                     ) : (
                       <div className="h-40 animate-pulse rounded-xl bg-subtle" />
                     )}

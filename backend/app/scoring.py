@@ -7,6 +7,7 @@ import pandas as pd
 from pydantic import BaseModel, Field
 from scipy.optimize import Bounds, LinearConstraint, milp
 
+from . import store
 from .dataset import explain, load_societies
 from .model import predict, with_offer
 
@@ -42,8 +43,11 @@ def haversine_km(lat1, lon1, lat2, lon2):
     return 6371 * 2 * np.arcsin(np.sqrt(a))
 
 
-def _base() -> pd.DataFrame:
-    return load_societies()
+def all_societies() -> pd.DataFrame:
+    """The dataset's Pending societies plus the ones the client added."""
+    data = load_societies().assign(source="dataset", stage="", contact_name="", created_at="")
+    mine = store.frame()
+    return data if mine.empty else pd.concat([data, mine], ignore_index=True)
 
 
 def knapsack(values, weights, capacity: float, must: int | None = None) -> np.ndarray | None:
@@ -63,9 +67,10 @@ def knapsack(values, weights, capacity: float, must: int | None = None) -> np.nd
     return None if res.x is None else res.x > 0.5
 
 
-def run_scenario(p: ScenarioParams) -> dict:
+def score(df: pd.DataFrame, p: ScenarioParams) -> pd.DataFrame:
+    """Price, savings, chance to sign and eligibility for each society under this scenario."""
     site = _SITES_BY_ID[p.site_id]
-    df = _base().copy()
+    df = df.copy()
     df["distance_km"] = haversine_km(df["latitude"], df["longitude"], site["lat"], site["lon"]).round(1)
 
     transmission = (p.transfer_cost if p.use_distance else 0.0) * df["distance_km"]
@@ -88,6 +93,12 @@ def run_scenario(p: ScenarioParams) -> dict:
         default="",
     )
     df["eligible"] = df["ineligible_reason"] == ""
+    return df
+
+
+def run_scenario(p: ScenarioParams) -> dict:
+    site = _SITES_BY_ID[p.site_id]
+    df = score(all_societies(), p)
 
     elig = df[df["eligible"]]
     reward_cut = float(elig["monthly_savings_rs"].median()) if len(elig) else 0.0
@@ -171,7 +182,8 @@ def _societies_payload(df: pd.DataFrame) -> list[dict]:
         "ineligible_reason": "reason",
     })[["id", "name", "city", "district", "provider", "lat", "lon", "num_flats", "active_flats",
         "consumption_kwh", "tariff", "age", "prob", "distance_km", "offer", "monthly_savings",
-        "savings_per_flat", "eligible", "reason", "quadrant", "selected", "priority_score", "rank"]]
+        "savings_per_flat", "eligible", "reason", "quadrant", "selected", "priority_score", "rank",
+        "source", "stage"]]
     return out.to_dict(orient="records")
 
 
@@ -185,12 +197,13 @@ SIMULATION_RUNS = 10_000
 
 
 def run_groups(p: ScenarioParams, max_groups: int = 6) -> dict:
-    # Building groups solves dozens of small ILPs (about 1–2 s), so results are cached per scenario.
-    return _groups(p.model_dump_json(), max_groups)
+    # Building groups solves dozens of small ILPs (about 1–2 s), so results are cached per scenario
+    # and rebuilt when the client's own societies change.
+    return _groups(p.model_dump_json(), max_groups, store.version())
 
 
 @lru_cache(maxsize=64)
-def _groups(params_json: str, max_groups: int) -> dict:
+def _groups(params_json: str, max_groups: int, _store_version: int) -> dict:
     """Groups of nearby eligible societies to pitch together, each sized to fill the farm.
 
     Take the best unassigned society as a seed. Among the unassigned societies within
@@ -270,7 +283,7 @@ def _describe_group(members: list[dict], load: float, capacity: float) -> dict:
         "simulation": _simulate(probs, np.array([m["consumption_kwh"] for m in members]), capacity),
         "why": why,
         "members": [
-            {k: m[k] for k in ("id", "name", "city", "num_flats", "prob", "monthly_savings", "distance_km")}
+            {k: m[k] for k in ("id", "name", "city", "num_flats", "prob", "monthly_savings", "distance_km", "source")}
             for m in sorted(members, key=lambda m: -m["prob"])
         ],
     }

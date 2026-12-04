@@ -32,7 +32,7 @@ export default function LeadMap({ result, focusId, onFocus }: Props) {
     features: societies.map((s) => ({
       type: "Feature",
       geometry: { type: "Point", coordinates: [s.lon, s.lat] },
-      properties: { id: s.id, color: quadrantColor(s.quadrant), selected: s.selected, eligible: s.eligible },
+      properties: { id: s.id, color: quadrantColor(s.quadrant), selected: s.selected, eligible: s.eligible, mine: s.source === "yours" },
     })),
   }), [societies]);
 
@@ -93,15 +93,16 @@ export default function LeadMap({ result, focusId, onFocus }: Props) {
             <Layer
               id="societies"
               type="circle"
-              layout={{ "circle-sort-key": ["case", ["get", "selected"], 2, ["get", "eligible"], 1, 0] }}
+              layout={{ "circle-sort-key": ["case", ["get", "mine"], 3, ["get", "selected"], 2, ["get", "eligible"], 1, 0] }}
               paint={{
                 "circle-color": ["get", "color"],
                 "circle-radius": ["interpolate", ["linear"], ["zoom"],
                   5, ["case", ["get", "selected"], 5, ["get", "eligible"], 3.2, 2.2],
                   11, ["case", ["get", "selected"], 11, ["get", "eligible"], 7, 5]],
-                "circle-opacity": ["case", ["get", "selected"], 0.95, ["get", "eligible"], 0.5, 0.3],
-                "circle-stroke-width": ["case", ["get", "selected"], 1.5, 0],
-                "circle-stroke-color": "#ffffff",
+                "circle-opacity": ["case", ["get", "mine"], 1, ["get", "selected"], 0.95, ["get", "eligible"], 0.5, 0.3],
+                // The client's own societies get a dark ring so they stand out among the dataset's leads.
+                "circle-stroke-width": ["case", ["get", "mine"], 2.5, ["get", "selected"], 1.5, 0],
+                "circle-stroke-color": ["case", ["get", "mine"], "#111214", "#ffffff"],
               }}
             />
           </Source>
@@ -122,11 +123,11 @@ export default function LeadMap({ result, focusId, onFocus }: Props) {
                   {popup.city} · {popup.num_flats} flats
                 </div>
                 <div className="mt-1">
-                  Saves <b>{inr(popup.monthly_savings)}</b>/mo · converts <b>{pct(popup.prob)}</b>
+                  Saves <b>{inr(popup.monthly_savings)}</b> a month · <b>{pct(popup.prob)}</b> chance to sign
                 </div>
                 <div>{popup.distance_km} km from farm</div>
                 <div className="mt-1 font-medium" style={{ color: popup.selected ? "#4ade80" : popup.eligible ? "#fbbf24" : "#f87171" }}>
-                  {popup.selected ? "In allocation" : popup.eligible ? "Eligible · not in the best mix" : popup.reason}
+                  {popup.selected ? "In the plan" : popup.eligible ? "Qualifies · not in the plan" : popup.reason}
                 </div>
               </div>
             </Popup>
@@ -137,11 +138,11 @@ export default function LeadMap({ result, focusId, onFocus }: Props) {
       <div className="pointer-events-none absolute bottom-3 left-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-surface/95 px-3 py-2 text-[11px] shadow-card">
         {Object.entries(QUADRANTS).map(([name, q]) => (
           <span key={name} className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full" style={{ background: q.color }} />{name}
+            <span className="h-2 w-2 rounded-full" style={{ background: q.color }} />{q.label}
           </span>
         ))}
         <span className="flex items-center gap-1.5 text-muted">
-          <span className="h-2 w-2 rounded-full opacity-40" style={{ background: INELIGIBLE_COLOR }} />Ineligible
+          <span className="h-2 w-2 rounded-full opacity-40" style={{ background: INELIGIBLE_COLOR }} />Doesn&apos;t qualify
         </span>
       </div>
     </div>
