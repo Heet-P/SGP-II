@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import Panel, { Chip } from "@/components/client/Panel";
+import { PitchExports } from "@/components/client/PitchDeck";
 import { Button, cx, Icon, Segmented } from "@/components/ui";
 import { writePitch } from "@/lib/api";
 import type { Language, Pitch, ScenarioParams, Tone } from "@/lib/types";
@@ -27,9 +28,11 @@ const TONES: { value: Tone; label: string; desc: string }[] = [
 type Part = "proposal" | "whatsapp" | "objections";
 
 /** Writes a pitch for one society or a group: a committee proposal, a WhatsApp message and objection answers. */
-export default function PitchStudio({ target, onClose, params, company, ai }: {
+export default function PitchStudio({ target, onClose, onPresent, params, company, ai }: {
   target: PitchTarget | null;
   onClose: () => void;
+  /** Show the pitch as full-screen slides. */
+  onPresent: (pitch: Pitch, title: string) => void;
   params: ScenarioParams;
   company: string;
   ai: { ai: boolean; model: string | null } | null;
@@ -45,7 +48,8 @@ export default function PitchStudio({ target, onClose, params, company, ai }: {
   // A pitch is written as soon as the panel opens, and again whenever the language or tone changes.
   const key = target ? JSON.stringify([target.ids, params, language, tone, company, attempt]) : "";
   useEffect(() => {
-    if (!target) return;
+    // Coming back from the slides reopens the panel with the same inputs: keep that pitch.
+    if (!target || state?.key === key) return;
     const ctrl = new AbortController();
     writePitch({ ids: target.ids, params, language, tone, company }, ctrl.signal)
       .then((pitch) => setState({ key, pitch }))
@@ -80,7 +84,10 @@ export default function PitchStudio({ target, onClose, params, company, ai }: {
           <Button variant="ghost" size="sm" disabled={writing} onClick={() => setAttempt((n) => n + 1)}>
             <Icon.restart /> Write again
           </Button>
-          <Button variant="primary" size="sm" disabled={!pitch} onClick={copy}><Icon.copy /> Copy this part</Button>
+          <div className="flex items-center gap-2">
+            <PitchExports pitch={pitch} title={shown?.title ?? ""} onPresent={() => pitch && onPresent(pitch, shown?.title ?? "")} />
+            <Button variant="primary" size="sm" disabled={!pitch} onClick={copy}><Icon.copy /> Copy this part</Button>
+          </div>
         </>
       }>
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">

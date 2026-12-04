@@ -8,13 +8,14 @@ import AddSociety from "@/components/client/AddSociety";
 import OverviewTab from "@/components/client/OverviewTab";
 import PipelineTab from "@/components/client/PipelineTab";
 import PitchGroups from "@/components/client/PitchGroups";
+import { PitchDeck } from "@/components/client/PitchDeck";
 import PitchStudio, { type PitchTarget } from "@/components/client/PitchStudio";
 import SocietyPanel from "@/components/client/SocietyPanel";
 import WorkspaceSettings from "@/components/client/WorkspaceSettings";
 import { Button, cx, Icon } from "@/components/ui";
 import { getFarmSites, getGroups, getInsights, getMeta, runScenario } from "@/lib/api";
 import { num } from "@/lib/format";
-import type { FarmSite, GroupsResult, Insights, Meta, PitchGroup, ScenarioResult } from "@/lib/types";
+import type { FarmSite, GroupsResult, Insights, Meta, Pitch, PitchGroup, ScenarioResult } from "@/lib/types";
 import { toParams, useWorkspace } from "@/lib/workspace";
 
 export type Tab = "overview" | "pipeline" | "groups";
@@ -50,6 +51,8 @@ export default function ClientPortal() {
   const [settings, setSettings] = useState({ open: false, n: 0 });
   const [openId, setOpenId] = useState<string | null>(null);
   const [pitchFor, setPitchFor] = useState<PitchTarget | null>(null);
+  // Slides replace the pitch panel while they're shown; closing them brings the panel back.
+  const [deck, setDeck] = useState<{ pitch: Pitch; title: string; target: PitchTarget } | null>(null);
 
   useEffect(() => {
     getMeta().then(setMeta).catch(() => {});
@@ -175,7 +178,9 @@ export default function ClientPortal() {
         onPitch={(t) => { setOpenId(null); setPitchFor(t); }} />
 
       <PitchStudio target={pitchFor} onClose={() => setPitchFor(null)} params={params} company={workspace.company}
-        ai={meta?.pitch ?? null} />
+        ai={meta?.pitch ?? null}
+        onPresent={(pitch, title) => { if (pitchFor) setDeck({ pitch, title, target: pitchFor }); setPitchFor(null); }} />
+      {deck && <PitchDeck pitch={deck.pitch} title={deck.title} onClose={() => { setPitchFor(deck.target); setDeck(null); }} />}
 
       <WorkspaceSettings key={settings.n} open={settings.open} workspace={workspace} sites={sites}
         onClose={() => setSettings((s) => ({ ...s, open: false }))}

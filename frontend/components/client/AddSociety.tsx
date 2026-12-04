@@ -27,8 +27,24 @@ const blank = (): NewSociety => ({
   contact_name: "",
 });
 
-const valid = (s: NewSociety) =>
-  s.num_flats > 0 && s.avg_monthly_consumption_kwh > 0 && s.current_tariff_rs_per_unit > 0 && s.building_age_years >= 0;
+type NumberField = "num_flats" | "avg_monthly_consumption_kwh" | "current_tariff_rs_per_unit" | "building_age_years";
+const FIELD_LABELS: Record<NumberField, string> = {
+  num_flats: "Flats", avg_monthly_consumption_kwh: "Electricity used a month",
+  current_tariff_rs_per_unit: "Price paid per unit", building_age_years: "Building age",
+};
+
+/** What's wrong with each number, using the same limits the backend checks (NewSociety in backend/app/store.py). */
+function issues(s: NewSociety): Partial<Record<NumberField, string>> {
+  const out: Partial<Record<NumberField, string>> = {};
+  const whole = (v: number, max: number) => Number.isInteger(v) && v >= 0 && v <= max;
+  if (!whole(s.num_flats, 20000) || s.num_flats < 1) out.num_flats = "Enter a whole number from 1 to 20,000.";
+  if (!(s.avg_monthly_consumption_kwh > 0)) out.avg_monthly_consumption_kwh = "Enter the units used a month.";
+  if (!(s.current_tariff_rs_per_unit > 0)) out.current_tariff_rs_per_unit = "Enter today's price per unit.";
+  if (!whole(s.building_age_years, 150)) out.building_age_years = "Enter whole years, from 0 to 150.";
+  return out;
+}
+
+const valid = (s: NewSociety) => Object.keys(issues(s)).length === 0;
 
 interface Props {
   mode: "one" | "csv" | null;
@@ -109,6 +125,7 @@ function OneSociety({ meta, params, farmName, onSaved }: Props & { onSaved: (id:
   };
 
   const live = preview?.data ?? null;
+  const bad = issues(form);
   const scoring = valid(form) && preview?.key !== key;
 
   return (
@@ -125,18 +142,18 @@ function OneSociety({ meta, params, farmName, onSaved }: Props & { onSaved: (id:
           <Select value={form.current_provider} options={meta?.providers ?? [form.current_provider]}
             onChange={(v) => set({ current_provider: v })} />
         </Field>
-        <Field label="Flats">
+        <Field label="Flats" error={bad.num_flats}>
           <NumberInput value={form.num_flats} onChange={(v) => set({ num_flats: v })} />
         </Field>
-        <Field label="Electricity used a month" hint="From the society's common and flat bills">
+        <Field label="Electricity used a month" hint="From the society's common and flat bills" error={bad.avg_monthly_consumption_kwh}>
           <NumberInput value={form.avg_monthly_consumption_kwh} step={500} unit="units"
             onChange={(v) => set({ avg_monthly_consumption_kwh: v })} />
         </Field>
-        <Field label="Price paid per unit today">
+        <Field label="Price paid per unit today" error={bad.current_tariff_rs_per_unit}>
           <NumberInput value={form.current_tariff_rs_per_unit} step={0.1} unit="₹"
             onChange={(v) => set({ current_tariff_rs_per_unit: v })} />
         </Field>
-        <Field label="Building age">
+        <Field label="Building age" error={bad.building_age_years}>
           <NumberInput value={form.building_age_years} unit="years" onChange={(v) => set({ building_age_years: v })} />
         </Field>
         <Field label="Contact person (optional)" className="sm:col-span-2">
@@ -158,7 +175,7 @@ function OneSociety({ meta, params, farmName, onSaved }: Props & { onSaved: (id:
           </span>
         </div>
         {!valid(form) ? (
-          <p className="mt-4 text-[13px] text-muted">Fill in flats, units and today&apos;s price to see a score.</p>
+          <p className="mt-4 text-[13px] text-muted">Fix the fields marked in red to see a score.</p>
         ) : !live ? (
           <div className="mt-4 h-[300px] animate-pulse rounded-xl bg-subtle" />
         ) : (
@@ -411,8 +428,11 @@ function parseCsv(text: string, meta: Meta | null): { rows: NewSociety[]; skippe
     if (!society.name) skipped.push(`${line}: no name`);
     else if (!city) skipped.push(`${line}: city "${row.city ?? ""}" isn't one we cover`);
     else if (!provider) skipped.push(`${line}: unknown electricity company "${row.current_provider ?? ""}"`);
-    else if (!valid(society) || !Number.isInteger(society.num_flats)) skipped.push(`${line}: flats, units and price must be positive numbers`);
-    else rows.push(society);
+    else {
+      const [problem] = Object.entries(issues(society)) as [NumberField, string][];
+      if (problem) skipped.push(`${line}: ${FIELD_LABELS[problem[0]].toLowerCase()}: ${problem[1].replace(/^Enter /, "needs ").toLowerCase()}`);
+      else rows.push(society);
+    }
   });
   return { rows: rows.slice(0, 1000), skipped };
 }

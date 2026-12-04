@@ -1,15 +1,34 @@
 import type {
-  ClassifyResult, DatasetPage, FarmSite, GroupsResult, Insights, Language, Meta, ModelCard, NewSociety, Pitch, Preview,
+  ClassifyResult, DatasetPage, FarmSite, GroupsResult, Insights, Language, Meta, ModelCard, NewSociety, Pitch, PipelineTrend, Preview,
   Reason, ScenarioParams, ScenarioResult, Society, SocietyInput, Stage, Tone,
 } from "./types";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
+// Readable names for the fields FastAPI reports in validation errors.
+const FIELD_NAMES: Record<string, string> = {
+  name: "Society name", city: "City", current_provider: "Electricity company", num_flats: "Flats",
+  avg_monthly_consumption_kwh: "Electricity used a month", current_tariff_rs_per_unit: "Price paid per unit",
+  building_age_years: "Building age", contact_name: "Contact person", capacity_mw: "Farm size",
+};
+
+/** FastAPI's `detail`: a string for our own errors, or a list of field problems from validation (422). */
+function readDetail(detail: unknown): string | null {
+  if (typeof detail === "string") return detail;
+  if (!Array.isArray(detail)) return null;
+  return detail.map((d: { loc?: (string | number)[]; msg?: string; input?: unknown }) => {
+    const field = String(d.loc?.[d.loc.length - 1] ?? "");
+    const row = d.loc?.find((x) => typeof x === "number");
+    const msg = (d.msg ?? "is not valid").replace(/^Input should be/, "must be").replace(/^Value error, /, "");
+    return `${row !== undefined ? `Row ${Number(row) + 1}: ` : ""}${FIELD_NAMES[field] ?? field} ${msg}`;
+  }).join(". ");
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, init);
   if (!res.ok) {
     // FastAPI puts a readable message in `detail`; show it rather than just the status.
-    const detail = await res.json().then((b) => (typeof b?.detail === "string" ? b.detail : null)).catch(() => null);
+    const detail = await res.json().then((b) => readDetail(b?.detail)).catch(() => null);
     throw new Error(detail ?? `${res.status} ${res.statusText}`);
   }
   return res.json() as Promise<T>;
@@ -85,6 +104,9 @@ export const getGroups = (params: ScenarioParams, signal?: AbortSignal) =>
 export const getMeta = () => request<Meta>("/api/meta");
 
 export const getInsights = () => request<Insights>("/api/insights");
+
+export const getPipelineTrend = (days: number, signal?: AbortSignal) =>
+  request<PipelineTrend>(`/api/pipeline-trend?days=${days}`, { signal });
 
 export const previewSociety = (society: NewSociety, params: ScenarioParams, signal?: AbortSignal) =>
   request<Preview>("/api/preview", post({ society, params }, signal));

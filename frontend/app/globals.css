@@ -5,7 +5,7 @@
  * hairline borders and one accent (solar amber), used sparingly.
  */
 @theme inline {
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-geist-sans), var(--font-devanagari), sans-serif;
   --font-mono: var(--font-geist-mono);
 
   --color-canvas: #fafaf9;
@@ -168,4 +168,26 @@ input[type="range"].range:focus-visible::-webkit-slider-thumb {
   .map-pulse::before, .map-pulse::after, .animate-slide-in, .live-dot, .animate-fade-up, .animate-flash {
     animation: none;
   }
+}
+
+/* Printing a pitch (PDF report or slides): only the print area is shown, in full colour. */
+.print-area { display: none; }
+@media print {
+  body > *:not(.print-area) { display: none !important; }
+  body { background: white !important; }
+  .print-area { display: block; }
+  .print-area * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
+
+/* Line charts draw in from left to right when they appear or their data changes. */
+@keyframes draw-line {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+.animate-draw-line {
+  stroke-dasharray: 1;
+  animation: draw-line 900ms var(--ease-snappy) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-draw-line { animation: none; stroke-dasharray: none; }
 }

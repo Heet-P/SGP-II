@@ -221,6 +221,29 @@ export interface Insights {
   open: number;
   by_district: Rate[];
   by_provider: Rate[];
+  /** Sign-up rate across eight equal groups of past pitches, lowest value first. */
+  drivers: Record<Driver, DriverPoint[]>;
+}
+
+export type Driver = "savings" | "flats" | "distance";
+
+export interface DriverPoint {
+  low: number;
+  high: number;
+  mid: number;
+  pitched: number;
+  converted: number;
+  rate: number;
+}
+
+/** The client's societies in each stage at the end of each day (or week). */
+export interface PipelineTrend {
+  step_days: number;
+  points: ({ date: string } & Record<Stage, number>)[];
+  /** How many societies entered each stage in the period. */
+  entered: Record<Stage, number>;
+  /** The first day anything was recorded, or null when there are no societies yet. */
+  tracking_since: string | null;
 }
 
 export interface NewSociety {
@@ -251,6 +274,23 @@ export interface Preview {
 export type Language = "English" | "Hindi" | "Marathi";
 export type Tone = "Balanced" | "Numbers first" | "Community first";
 
+export type PitchLabel =
+  | "proposal_for" | "numbers" | "price_today" | "our_price" | "saves_month" | "saves_year" | "per_flat" | "proposal"
+  | "how_it_works" | "questions" | "societies" | "together" | "flats" | "thank_you" | "closing" | "estimate_note";
+
+export interface PitchSociety {
+  name: string;
+  city: string;
+  provider: string;
+  flats: number;
+  units_per_month: number;
+  price_today: number;
+  our_price: number;
+  km_from_farm: number;
+  saves_per_month: number;
+  saves_per_flat_per_month: number;
+}
+
 export interface Pitch {
   headline: string;
   proposal: string[];
@@ -260,8 +300,21 @@ export interface Pitch {
   model: string | null;
   language: Language;
   tone: Tone;
+  /** True when the pitch was written in English and translated (Sarvam Translate). */
+  translated: boolean;
   /** The numbers the pitch was allowed to use, all from the scoring pipeline. */
   facts: string[];
+  /** Headings for the slides and report, in the pitch's language. */
+  labels: Record<PitchLabel, string>;
+  /** What the offer promises, in the pitch's language. */
+  offer: string[];
+  numbers: {
+    company: string;
+    farm: string;
+    /** ISO date the pitch was written. */
+    date: string;
+    societies: PitchSociety[];
+  };
   note: string | null;
   seconds: number;
 }

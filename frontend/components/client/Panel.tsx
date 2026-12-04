@@ -53,9 +53,11 @@ export function Chip({ color, children }: { color?: string; children: React.Reac
 }
 
 /** Form field label wrapper shared by the add-society and settings forms. */
-export function Field({ label, hint, className, children }: {
+export function Field({ label, hint, error, className, children }: {
   label: string;
   hint?: string;
+  /** Shown in place of the hint when the value can't be used. */
+  error?: string;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -63,7 +65,8 @@ export function Field({ label, hint, className, children }: {
     <label className={className ?? "block"}>
       <span className="mb-1.5 block text-[12px] text-muted">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-[11px] text-faint">{hint}</span>}
+      {error ? <span className="mt-1 block text-[11px] text-red-700">{error}</span>
+        : hint && <span className="mt-1 block text-[11px] text-faint">{hint}</span>}
     </label>
   );
 }

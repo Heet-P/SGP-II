@@ -193,6 +193,18 @@ def insights():
                 for k, r in g.sort_values("rate", ascending=False).iterrows()]
 
     converted = int((decided["pitch_outcome"] == "Converted").sum())
+    y = decided["pitch_outcome"] == "Converted"
+
+    def curve(values: pd.Series, bins: int = 8) -> list[dict]:
+        """Sign-up rate across equal-sized groups of past pitches, from the lowest values to the highest."""
+        groups = pd.qcut(values, bins, duplicates="drop")
+        out = []
+        for interval, g in y.groupby(groups, observed=True):
+            v = values[g.index]
+            out.append({"low": float(v.min()), "high": float(v.max()), "mid": float(v.median()),
+                        "pitched": int(len(g)), "converted": int(g.sum()), "rate": round(float(g.mean()), 4)})
+        return out
+
     return {
         "pitched": int(len(decided)),
         "converted": converted,
@@ -200,6 +212,12 @@ def insights():
         "open": int((df["pitch_outcome"] == "Pending").sum()),
         "by_district": rates("district"),
         "by_provider": rates("current_provider"),
+        # What moves the sign-up rate: each curve splits past pitches into eight equal groups.
+        "drivers": {
+            "savings": curve(decided["estimated_monthly_savings_rs"]),
+            "flats": curve(decided["num_flats"]),
+            "distance": curve(decided["distance_to_solar_farm_km"]),
+        },
     }
 
 
@@ -231,6 +249,12 @@ def preview(req: PreviewRequest):
         "contributions": [{"feature": k, "value": round(v, 3)} for k, v in contrib.items()],
         "latency_ms": round((time.perf_counter() - started) * 1000, 1),
     }
+
+
+@app.get("/api/pipeline-trend")
+def pipeline_trend(days: int = Query(30, ge=7, le=365)):
+    """The client's societies in each stage over the last `days` days: daily up to a month, weekly beyond."""
+    return store.trend(days)
 
 
 @app.post("/api/my-societies")

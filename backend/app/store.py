@@ -5,7 +5,7 @@ ranked, placed on the map and considered for pitch groups like any other lead.
 """
 
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -56,7 +56,16 @@ def _db() -> sqlite3.Connection:
         num_flats INTEGER NOT NULL, avg_monthly_consumption_kwh REAL NOT NULL,
         current_tariff_rs_per_unit REAL NOT NULL, building_age_years INTEGER NOT NULL,
         contact_name TEXT NOT NULL DEFAULT '', stage TEXT NOT NULL DEFAULT 'New', created_at TEXT NOT NULL)""")
+    # Every stage a society enters, with when, so the pipeline can be shown over time.
+    con.execute("CREATE TABLE IF NOT EXISTS stage_events (society_id TEXT NOT NULL, stage TEXT NOT NULL, at TEXT NOT NULL)")
+    # Societies saved before stages were tracked: record their current stage at the time they were added.
+    con.execute("""INSERT INTO stage_events SELECT id, stage, created_at FROM societies
+                   WHERE id NOT IN (SELECT society_id FROM stage_events)""")
     return con
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 # Bumped on every write so cached results (pitch groups) are rebuilt with the new societies.
@@ -73,23 +82,20 @@ def _changed():
 
 
 def add(s: NewSociety):
-    s.check()
-    with _db() as con:
-        con.execute("INSERT OR REPLACE INTO societies VALUES (?,?,?,?,?,?,?,?,?,?,?)", (
-            s.id, s.name.strip(), s.city, s.current_provider, s.num_flats, s.avg_monthly_consumption_kwh,
-            s.current_tariff_rs_per_unit, s.building_age_years, s.contact_name.strip(), "New",
-            datetime.now(timezone.utc).isoformat(timespec="seconds")))
-    _changed()
+    add_many([s])
 
 
 def add_many(items: list[NewSociety]):
     for s in items:
         s.check()
     with _db() as con:
-        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        now = _now()
+        ids = [s.id for s in items]
+        con.executemany("DELETE FROM stage_events WHERE society_id = ?", [(i,) for i in ids])
         con.executemany("INSERT OR REPLACE INTO societies VALUES (?,?,?,?,?,?,?,?,?,?,?)", [(
             s.id, s.name.strip(), s.city, s.current_provider, s.num_flats, s.avg_monthly_consumption_kwh,
             s.current_tariff_rs_per_unit, s.building_age_years, s.contact_name.strip(), "New", now) for s in items])
+        con.executemany("INSERT INTO stage_events VALUES (?, 'New', ?)", [(i, now) for i in ids])
     _changed()
 
 
@@ -97,14 +103,20 @@ def set_stage(society_id: str, stage: str) -> bool:
     if stage not in STAGES:
         raise ValueError(f"stage must be one of {STAGES}")
     with _db() as con:
-        changed = con.execute("UPDATE societies SET stage = ? WHERE id = ?", (stage, society_id)).rowcount
+        row = con.execute("SELECT stage FROM societies WHERE id = ?", (society_id,)).fetchone()
+        if row is None:
+            return False
+        if row["stage"] != stage:
+            con.execute("UPDATE societies SET stage = ? WHERE id = ?", (stage, society_id))
+            con.execute("INSERT INTO stage_events VALUES (?, ?, ?)", (society_id, stage, _now()))
     # Stage does not change scores or groups, so the cache version stays the same.
-    return changed > 0
+    return True
 
 
 def remove(society_id: str) -> bool:
     with _db() as con:
         changed = con.execute("DELETE FROM societies WHERE id = ?", (society_id,)).rowcount
+        con.execute("DELETE FROM stage_events WHERE society_id = ?", (society_id,))
     if changed:
         _changed()
     return changed > 0
@@ -140,3 +152,38 @@ def frame() -> pd.DataFrame:
     with _db() as con:
         rows = [dict(r) for r in con.execute("SELECT * FROM societies ORDER BY created_at")]
     return to_frame(rows)
+
+
+# Days are counted in Indian time, so a pitch marked in the evening lands on the right day.
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def trend(days: int) -> dict:
+    """How many of the client's societies were in each stage at the end of each day (or week).
+
+    Built from stage_events, so it starts when the client began adding societies; nothing earlier is made up.
+    """
+    with _db() as con:
+        events = [(r["society_id"], r["stage"], datetime.fromisoformat(r["at"]))
+                  for r in con.execute("SELECT * FROM stage_events ORDER BY at")]
+    today = datetime.now(IST).date()
+    step = 1 if days <= 31 else 7
+    ends = [today - timedelta(days=d) for d in range(0, days, step)][::-1]
+    points = []
+    for end in ends:
+        cutoff = datetime.combine(end + timedelta(days=1), datetime.min.time(), IST)
+        latest: dict[str, str] = {}
+        for sid, stage, at in events:
+            if at < cutoff:
+                latest[sid] = stage
+        counts = {st: 0 for st in STAGES}
+        for st in latest.values():
+            counts[st] += 1
+        points.append({"date": end.isoformat(), **counts})
+    start = datetime.combine(ends[0], datetime.min.time(), IST)
+    moved = {st: 0 for st in STAGES}
+    for _, stage, at in events:
+        if at >= start:
+            moved[stage] += 1
+    first = events[0][2].astimezone(IST).date().isoformat() if events else None
+    return {"step_days": step, "points": points, "entered": moved, "tracking_since": first}
